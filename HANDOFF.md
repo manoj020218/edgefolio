@@ -20,8 +20,8 @@ holidays, calendar, net hours), `APK/LEAVE_AND_LATE_PLAN.md` (late/early, reques
 
 | Part | Version | Live? |
 |---|---|---|
-| Cloud API (`VPS/cloud`, PM2 `edgefolio-cloud`, port 3090) | live `a457313`; **built, NOT deployed:** kiosk + xlsx + face-on-phone (commit after `e4cc0af`) | Tests 70/70. Deploy needs exceljs — `deploy-cloud.sh` now runs `pnpm install --prod --frozen-lockfile`. |
-| App 1.0.46 (versionCode 56) | `APK/play-store-assets/release/edgefolio-1.0.46-56.aab` (+ `mapping-1.0.46.txt`); website copy `VPS/marketing/downloads/EdgeFolio.apk` SHA256 `8ea3f4ce8a8d4d8455c436a893ad5cf78a2621da882870742719ff081dbe9002` | **Not uploaded anywhere yet.** Deploy the cloud FIRST (the app calls `/kiosk/*`, `format=xlsx`). |
+| Cloud API (`VPS/cloud`, PM2 `edgefolio-cloud`, port 3090) | `9777086` (kiosk + xlsx + face-on-phone) | **Yes**, deployed 2026-11-30. Tests 70/70. `deploy-cloud.sh` runs `CI=true pnpm install --prod --frozen-lockfile --ignore-workspace` when packages are missing (a plain install on the VPS picks up a parent workspace and fails). |
+| App 1.0.46 (versionCode 56) | `APK/play-store-assets/release/edgefolio-1.0.46-56.aab` (+ `mapping-1.0.46.txt`); website copy `VPS/marketing/downloads/EdgeFolio.apk` SHA256 `8ea3f4ce8a8d4d8455c436a893ad5cf78a2621da882870742719ff081dbe9002` | **Website yes** (2026-11-30). **Play: owner to upload** the AAB → Closed testing (Alpha) → Send for review. |
 | App 1.0.45 (55) | — | Play Alpha: uploaded by owner 2026-11-30. Website had it until 1.0.46 goes up. |
 | Windows EDGE 1.0.13 | `dist-exe/` | Yes (website). |
 | Marketing site | `129e51d` live; `privacy-policy.html` edited (face templates not on our servers) | **Deploy that page only after the face purge below.** |
@@ -29,13 +29,14 @@ holidays, calendar, net hours), `APK/LEAVE_AND_LATE_PLAN.md` (late/early, reques
 **Deploy scripts live in `D:\ef-deploy\`** (outside git; the Claude scratchpad temp folder gets wiped):
 - `deploy-cloud.sh` — git pull + pnpm install when needed + node --check + `pm2 restart edgefolio-cloud` + health. Run:
   `D:\pscp_git.bat -q D:\ef-deploy\deploy-cloud.sh root@154.61.69.200:/tmp/deploy-cloud.sh` then
-  `D:\plink_git.bat root@154.61.69.200 "sed -i 's/$//' /tmp/deploy-cloud.sh && bash /tmp/deploy-cloud.sh"`.
+  `D:\plink_git.bat root@154.61.69.200 "sed -i 's/
+$//' /tmp/deploy-cloud.sh && bash /tmp/deploy-cloud.sh"`.
 - APK upload: pscp `VPS/marketing/downloads/EdgeFolio.apk` → `.../VPS/marketing/downloads/EdgeFolio.apk.part`,
   compare `sha256sum`, `mv` to `EdgeFolio.apk` (`apk-finish.sh` does the check + mv; edit the hash in it).
 - Auto mode blocks production deploys — the owner switches Claude Code to manual mode first.
 
 **Next steps, in order**
-1. Push, deploy cloud (manual mode), upload website APK 1.0.46, owner uploads the 1.0.46 AAB to Play Alpha.
+1. Owner uploads the 1.0.46 AAB to Play Alpha (cloud + website are done).
 2. Phone test 1.0.46: Excel export opens in Excel; Face ID enrol + attendance (template now on the phone);
    Company → Kiosk phones → Add → pair a 2nd phone from the setup screen ("Set up this phone as an attendance
    kiosk") → enrol 2 staff → scan in / out; revoke. Plus the 1.0.45 checks (leave approval, Late/Early chips).
