@@ -1,6 +1,6 @@
 # EdgeFolio — Marketing, Licensing & Distribution HANDOFF
 
-**Last updated:** 2026-11-30 (see §0 RESUME HERE)
+**Last updated:** 2026-11-30 (see §0 RESUME HERE — full recall sheet)
 **Covers:** the self-serve onboarding flow, the free-forever licensing model, the
 installer/distribution pipeline, and everything found broken and fixed along the way.
 **Read this before touching `/onboard`, `VPS/marketing/`, the billing-server EdgeFolio
@@ -12,50 +12,119 @@ real user on a clean machine**. Update this doc with results once that happens.
 
 ---
 
-## 0. RESUME HERE (state on 2026-11-30 — read first after a restart / power cut)
+## 0. RESUME HERE — full recall sheet (state 2026-11-30, everything committed, pushed and live)
 
-Feature plans (decisions + API contracts + "as built" sections): `APK/ATTENDANCE_RULES_PLAN.md` (shifts,
-holidays, calendar, net hours), `APK/LEAVE_AND_LATE_PLAN.md` (late/early, requests + leave approval),
-`APK/KIOSK_FACE_XLSX_PLAN.md` (Excel export, face templates on the phone only, kiosk phones, Windows card).
+> After a restart / power cut / new Claude session: read this whole section first. It says what exists,
+> where the code is, and the exact commands for every build, test and deploy. Nothing is half-done.
+> Status: **waiting for owner feedback** from phone/PC testing (§0.6). Resume by asking for that feedback.
 
-| Part | Version | Live? |
-|---|---|---|
-| Cloud API (`VPS/cloud`, PM2 `edgefolio-cloud`, port 3090) | `0e7805a` (kiosk + xlsx + face-on-phone + PC-linked leave) | **Yes**, deployed 2026-11-30. Tests 70/70. `deploy-cloud.sh` runs `CI=true pnpm install --prod --frozen-lockfile --ignore-workspace` when packages are missing (a plain install on the VPS picks up a parent workspace and fails). |
-| App 1.0.46 (versionCode 56) | `APK/play-store-assets/release/edgefolio-1.0.46-56.aab` (+ `mapping-1.0.46.txt`); website copy `VPS/marketing/downloads/EdgeFolio.apk` SHA256 `8ea3f4ce8a8d4d8455c436a893ad5cf78a2621da882870742719ff081dbe9002` | **Website yes; Play Alpha uploaded by owner 2026-11-30.** |
-| App 1.0.45 (55) | — | Play Alpha: uploaded by owner 2026-11-30. Website had it until 1.0.46 goes up. |
-| Windows EDGE 1.0.14 | `dist-exe/` (repo root) | **Yes** (website, 2026-11-30): leave from the app (pull/push). Setup SHA256 `1f5aa944…0b1e`, Portable `780ee369…375b`. |
-| Marketing site | `0e7805a` | **Yes** (2026-11-30): new theme, `/attendance-app`, restyled home, privacy text (face templates not on our servers, effective 30 Nov). Deploy: `D:\ef-deploy\deploy-marketing.sh`. |
+### 0.1 What is live
 
-**Deploy scripts live in `D:\ef-deploy\`** (outside git; the Claude scratchpad temp folder gets wiped):
-- `deploy-cloud.sh` — git pull + pnpm install when needed + node --check + `pm2 restart edgefolio-cloud` + health. Run:
-  `D:\pscp_git.bat -q D:\ef-deploy\deploy-cloud.sh root@154.61.69.200:/tmp/deploy-cloud.sh` then
-  `D:\plink_git.bat root@154.61.69.200 "sed -i 's/
-$//' /tmp/deploy-cloud.sh && bash /tmp/deploy-cloud.sh"`.
-- APK upload: pscp `VPS/marketing/downloads/EdgeFolio.apk` → `.../VPS/marketing/downloads/EdgeFolio.apk.part`,
-  compare `sha256sum`, `mv` to `EdgeFolio.apk` (`apk-finish.sh` does the check + mv; edit the hash in it).
-- Auto mode blocks production deploys — the owner switches Claude Code to manual mode first.
+| Part | Version / commit | Where | Notes |
+|---|---|---|---|
+| Cloud API | git `bbea33e` (code from `0e7805a`) | VPS `/root/projects/public-credit/edgefolio/VPS/cloud`, PM2 `edgefolio-cloud`, port 3090, public `https://edgefolio.iotsoft.in/cloud/api/v1/...` | Node 20 + Express + Mongoose (MongoDB 4.4 on the VPS, auth on). Tests 70/70. |
+| Android app "EdgeFolio by Jenix" | **1.0.46** (versionCode 56), package `in.iotsoft.edgefolio` | Play Console → Closed testing **Alpha** (uploaded 2026-11-30); website `https://edgefolio.iotsoft.in/download/apk` | APK SHA256 `8ea3f4ce8a8d4d8455c436a893ad5cf78a2621da882870742719ff081dbe9002`. AAB `APK/play-store-assets/release/edgefolio-1.0.46-56.aab`. |
+| EdgeFolio for Windows (EDGE) | **1.0.14** | website `/download` (Setup) and `/download/portable` | Setup SHA256 `1f5aa944c33e7753b4644d154b1d22653de3c0b7a90cb993a0d2f2aa83150b1e`, Portable `780ee3691ff801dc4c07e339e56ca49d9cad147523e88e57cc40f161a564375b`. Tests 17/17. |
+| Marketing site | git `bbea33e` | VPS `.../edgefolio/VPS/marketing`, PM2 `edgefolio-marketing`, port 3080, `https://edgefolio.iotsoft.in` | New mobile-first theme, `/attendance-app` page, privacy effective 30 Nov 2026. |
+| Face-template purge | done 2026-11-30 | — | 2 legacy templates removed, 0 left. Server keeps only "enrolled" markers. |
 
-**Next steps, in order**
-1. Done 2026-11-30: cloud, website APK 1.0.46, Play Alpha 1.0.46, marketing site, EDGE 1.0.14, face purge (2 removed, 0 left).
-2. Phone test 1.0.46: Excel export opens in Excel; Face ID enrol + attendance (template now on the phone);
-   Company → Kiosk phones → Add → pair a 2nd phone from the setup screen ("Set up this phone as an attendance
-   kiosk") → enrol 2 staff → scan in / out; revoke. Plus the 1.0.45 checks (leave approval, Late/Early chips).
-3. Owner to update the Play **Data safety** form: face data is processed on the device and not collected by our servers.
-4. Test PC-linked leave: phone (PC-linked company) → request leave → EDGE 1.0.14 Leave Management shows it
-   ("[From app]") → approve → phone shows Approved + notification.
+### 0.2 What the product does now (feature map → code → plan doc)
 
-**Open items (not started)**
+Plan docs hold the owner's decisions, the API contracts and an "As built" section each:
+`APK/ATTENDANCE_RULES_PLAN.md` (shifts, holidays, day status, net hours, calendar, CSV),
+`APK/LEAVE_AND_LATE_PLAN.md` (late/early marks, requests, leave quota + approval; §8 PC-linked leave sync),
+`APK/KIOSK_FACE_XLSX_PLAN.md` (Excel export, face templates on device, kiosk phones, Windows card).
+
+Two kinds of company:
+- **App-only (cloud) company** — created in the app ("Create company", Google sign-in). Cloud is master.
+- **PC-linked company** — EDGE connected from Settings → Cloud Attendance (licence key). **EDGE is master**
+  (employees, shifts, holidays, leave decisions); the app is read-only for those and the cloud answers
+  `409 MANAGED_IN_EDGE` to edits.
+
+| Feature | Cloud (VPS/cloud/src) | App (APK/mobile/src) | EDGE |
+|---|---|---|---|
+| Login, company code, Google sign-in without code, company rename | `routes/apk.js` (auth/login), `routes/owner.js` (signup, auth/google, PATCH /company) | `pages/ServerSetupPage.tsx`, `components/GoogleCompanySignIn.tsx`, `pages/admin/CompanyPage.tsx` | — |
+| Face attendance (own phone): face + blink on device, GPS, offline queue | `routes/apk.js` (`/attendance`, `/attendance/checkout`, `recordCheckIn/recordCheckOut`, faces endpoints) | `pages/AttendancePage.tsx`, `pages/employee/FaceEnrollPage.tsx`, `lib/faceStore.ts` (template on phone, key `ef_face_<ORG>_<empId>`), `lib/offlineQueue.ts` | LAN mode keeps templates on the PC |
+| Kiosk phones (shared phone, 1:N match, server decides in/out) | `routes/kiosk.js`, models `Kiosk`, `KioskEnrolment` | `pages/admin/KioskPhonesPage.tsx`, `pages/kiosk/KioskPairPage.tsx`, `pages/kiosk/KioskPage.tsx`, `lib/kiosk.ts` | punches reach EDGE through normal punch sync |
+| Shifts, lunch, weekly off, holidays (+ suggested Indian list) | `lib/shifts.js`, `lib/dayStatus.js`, `data/holidaySuggestions.js` | `pages/admin/ShiftsPage.tsx`, `HolidaysPage.tsx`, `components/HolidaySuggestions.tsx` | shifts pushed by `cloudSyncService.readReference` |
+| Day status, net hours, late/early marks, monthly calendar | `lib/dayStatus.js` (`computeDay`, `lateEarly`, `monthDays`, `summarize`) | `components/AttendanceCalendarDrawer.tsx` | — |
+| Requests (9 types) + leave quota + approvals | `routes/requests.js`, `lib/leave.js`, model `EmployeeRequest` | `pages/employee/NewRequestPage.tsx`, `RequestsPage.tsx`, `pages/admin/ApprovalsPage.tsx`, `LeaveTypesPage.tsx` | — |
+| PC-linked leave: app request → PC decides → back to phone | `routes/requests.js` (onPc rules), `routes/sync.js` (`/leave-requests`, `/leave-requests/ack`, `PUT /leaves`, employee `leaveBalance`) | no app change | `backend/services/cloudSyncService.js` step 4 (`applyCloudLeaveRequests`, `readLeaves`), ids `CLOUD-<cloud id>` |
+| Monthly export: CSV, CSV for Excel, real .xlsx (Summary/Daily/Leave) | `routes/owner.js` (`monthExport`, `/reports/attendance.csv`, `.xlsx`; exceljs) | `pages/admin/CompanyPage.tsx` export buttons | — |
+| Push notifications + inbox | `lib/notify.js`, `lib/push.js` (Firebase Admin; key in `/root/secrets`) | `lib/push.ts`, `lib/notifications.tsx` | — |
+| "EdgeFolio for Windows" card (app-only companies) | — | `components/DesktopCard.tsx` on Company + Payroll pages | — |
+| Marketing site | `VPS/marketing/server.js` (Express static, `/download*` routes) | — | — |
+
+Marketing site files: `index.html` (home, Windows software + app section), `attendance-app.html` (phone app
+landing: "your phone is the attendance machine", app-vs-machine flip cards), `theme/site.css` + `theme/site.js`
+(shared theme: scroll reveal `[data-reveal]`, `.flip` tap-to-reveal, `.type[data-words]` typewriter, `.acc`
+accordion, `.dock` mobile CTA), `img/app-home.webp`, `img/app-live.webp` (cropped from
+`APK/play-store-assets/screenshots`), `privacy-policy.html`, `terms-and-conditions.html`, `sitemap.xml`.
+Installers/APK live in `VPS/marketing/downloads/` (gitignored, uploaded by hand).
+
+### 0.3 Toolchain — exact commands (Windows PC, repo `D:\IOT Device\Salary_On\smart_salary\EdgeFolio`)
+
+Shells: Claude Code has Git Bash (`Bash` tool) and PowerShell 5.1. Use Bash for local work; use PowerShell
+only to call `D:\plink_git.bat` / `D:\pscp_git.bat` (VPS access, password inside the .bat, never in git).
+**Never put a multi-part remote command inline in PowerShell** (quoting breaks) — always pscp a script
+from `D:\ef-deploy\` and run it. Copies of all deploy scripts are in the repo at `ops/` (no secrets).
+
+| Task | Command |
+|---|---|
+| Cloud tests | `cd VPS/cloud && MONGOMS_VERSION=4.4.29 npm test` (in-memory Mongo; ~3 min; if many fail at once, the PC was busy — rerun) |
+| Cloud packages | **pnpm** (`VPS/cloud/pnpm-lock.yaml`): `pnpm add <pkg>@<exact> --save-exact` |
+| EDGE tests | `cd EDGE && ELECTRON_RUN_AS_NODE=1 ./node_modules/.bin/electron --test tests/integration/*.test.js` |
+| App typecheck + web build | `cd APK/mobile && npx tsc --noEmit && npm run build` (npm, not pnpm) |
+| App release build | bump `APK/mobile/android/app/build.gradle` (versionCode + versionName) **and** `APK/mobile/package.json`, then `cd APK/mobile && npm run build && npx cap sync android && cd android && ./gradlew.bat assembleRelease bundleRelease` (~8 min). Outputs: `android/app/build/outputs/apk/release/app-release.apk`, `.../bundle/release/app-release.aab`, `.../mapping/release/mapping.txt` |
+| App release files | `cp app-release.aab APK/play-store-assets/release/edgefolio-<ver>-<code>.aab`, mapping → `mapping-<ver>.txt`, APK → `VPS/marketing/downloads/EdgeFolio.apk` (all gitignored) |
+| EDGE installer | bump `EDGE/package.json` version, `cd EDGE && npm run build:exe` (~5 min) → repo-root `dist-exe/EDGEFOLIO Setup <ver>.exe` and `dist-exe/EDGEFOLIO <ver>.exe`; copy to `VPS/marketing/downloads/EdgeFolio-Setup.exe` / `EdgeFolio-Portable.exe` |
+| Deploy cloud | `D:\pscp_git.bat -q D:\ef-deploy\deploy-cloud.sh root@154.61.69.200:/tmp/deploy-cloud.sh` then `D:\plink_git.bat root@154.61.69.200 "sed -i 's/\r$//' /tmp/deploy-cloud.sh && bash /tmp/deploy-cloud.sh"` (git pull, `CI=true pnpm install --prod --frozen-lockfile --ignore-workspace` when needed, node --check, pm2 restart, health + 401 checks) |
+| Deploy marketing | same pattern with `deploy-marketing.sh` (git pull, `pm2 restart edgefolio-marketing`, checks every page = 200) |
+| Upload website APK | pscp `VPS\marketing\downloads\EdgeFolio.apk` → `root@154.61.69.200:/root/projects/public-credit/edgefolio/VPS/marketing/downloads/EdgeFolio.apk.part`; put the new SHA256 into `D:\ef-deploy\apk-finish.sh`; pscp + run it (moves only if the hash matches) |
+| Upload EDGE installers | pscp both `.exe` as `*.exe.part` to the same downloads folder; put both hashes into `exe-finish.sh`; pscp + run it |
+| Play upload | owner does it: Play Console → EdgeFolio by Jenix → Test and release → Closed testing → **Alpha** → Create release → upload the AAB → Send for review. ReTrace mapping is inside the AAB (no separate upload). Claude must never type passwords in Play Console. |
+| Face purge (if ever needed again) | on VPS: `cd .../VPS/cloud && node scripts/purge-face-embeddings.js` (count) then `--yes` |
+| Local preview of marketing | `cd VPS/marketing && python -m http.server 8765 --bind 127.0.0.1`, open in Chrome (Claude in Chrome); phone width check: load the page in a 390px `<iframe>` (window resize does not work) |
+
+Permissions: Claude Code **auto mode blocks production deploys** — the owner switches to **manual mode** and says
+"deploy". Commit/push only when asked; commit messages end with the Co-Authored-By line.
+Sub-agents: owner's workflow = Fable plans/reviews, Sonnet agents code (Agent tool, `model: "sonnet"`). Never put
+`NODE_TLS_REJECT_UNAUTHORIZED=0` in a prompt or command — the safety classifier blocks it (plain installs work).
+
+### 0.4 Secrets and accounts (locations only — never copy values into git)
+- VPS `root@154.61.69.200`: password only inside `D:\plink_git.bat` / `D:\pscp_git.bat`.
+- Cloud env: VPS `.../VPS/cloud/.env` (Mongo URL with app user, JWT secret, Google client ids). MongoDB auth admin
+  creds: Claude memory (Jenix Community). Firebase service account + OAuth client secret: VPS `/root/secrets`,
+  locally `D:\IOT Device\Salary_On\goolgle`.
+- Android signing: see `APK/APK_BUILD_TRACKER.md` / Claude memory `project_edgefolio_mobile.md` (keystore outside git).
+- Support WhatsApp/email: only in the app UI (and already on the site's contact section) — never add more to git.
+- No pricing / payment wording anywhere users see (the Windows software is "free"; the app is "free early access").
+
+### 0.5 Gotchas learned (each cost time)
+- pnpm on the VPS without `--ignore-workspace` picks up a parent workspace and fails; without `CI=true` it refuses (no TTY).
+- PowerShell inline quoting breaks remote commands → script files only.
+- Bash heredocs containing `'"'` sequences can break → write files with the Write tool, then run them.
+- The Claude scratchpad temp folder is wiped on restart → anything durable goes to `D:\ef-deploy` or the repo.
+- Running cloud tests while Gradle builds makes `apk.test.js` time out — rerun alone.
+- A kiosk punch's `time` is local `HH:MM:SS` (not ISO). Kiosk punches skip the geofence by design.
+- EDGE `leave_requests.days` stores 0.5 for half days; EDGE status may be `cancelled` for app cancels.
+
+### 0.6 Waiting on the owner (resume here with their feedback)
+1. Phone test 1.0.46: Excel export opens in Excel; Face ID enrol + attendance; Company → Kiosk phones → Add →
+   pair a 2nd phone ("Set up this phone as an attendance kiosk") → enrol 2 staff → scan in/out → revoke;
+   leave request → Approvals; Late/Early chips; Google sign-in without company code.
+2. Testers who had not marked attendance on 1.0.46 before the purge must ask HR for a Face ID re-capture.
+3. Play Console **Data safety**: face data processed on device, not collected by our servers.
+4. PC-linked leave test with EDGE 1.0.14: phone leave request → EDGE Leave Management shows "[From app]" →
+   approve on PC → phone shows Approved + notification.
+5. Marketing: owner reviews `/attendance-app` and the new home page on a phone.
+
+### 0.7 Backlog (not started)
 - Owner to verify 2026 festival dates in `VPS/cloud/src/data/holidaySuggestions.js`; add next year's table yearly.
 - Play production needs 12 testers opted in for 14 consecutive days.
-- `HANDOFF.md` hashes: keep §5 "Current live installer" in sync when a new EDGE build ships.
-
-**Working rules (owner):** PLINK/PSCP via `D:\plink_git.bat` / `D:\pscp_git.bat` (password inside, never in
-git); git over HTTPS; never commit VPS credentials, support contact details or pricing; Firebase /
-OAuth secrets stay outside git (`/root/secrets` on VPS, `Salary_On/goolgle` locally); the owner types
-passwords into Play Console themselves. Tests: cloud `cd VPS/cloud && MONGOMS_VERSION=4.4.29 npm test`;
-EDGE `cd EDGE && ELECTRON_RUN_AS_NODE=1 ./node_modules/.bin/electron --test tests/integration/*.test.js`.
-App build: `cd APK/mobile && npm run build && npx cap sync android && cd android && ./gradlew.bat assembleRelease bundleRelease`
-(bump `android/app/build.gradle` versionCode/versionName + `package.json` first).
+- Ideas raised but not built: office area (geofence) settings for app-only companies (today only via EDGE);
+  kiosk keep-screen-awake plugin; iPhone app.
+- Keep §5 "Current live installer" hashes in sync with each EDGE build.
 
 ---
 
