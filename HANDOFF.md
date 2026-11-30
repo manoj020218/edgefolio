@@ -20,11 +20,11 @@ holidays, calendar, net hours), `APK/LEAVE_AND_LATE_PLAN.md` (late/early, reques
 
 | Part | Version | Live? |
 |---|---|---|
-| Cloud API (`VPS/cloud`, PM2 `edgefolio-cloud`, port 3090) | `9777086` (kiosk + xlsx + face-on-phone) | **Yes**, deployed 2026-11-30. Tests 70/70. `deploy-cloud.sh` runs `CI=true pnpm install --prod --frozen-lockfile --ignore-workspace` when packages are missing (a plain install on the VPS picks up a parent workspace and fails). |
-| App 1.0.46 (versionCode 56) | `APK/play-store-assets/release/edgefolio-1.0.46-56.aab` (+ `mapping-1.0.46.txt`); website copy `VPS/marketing/downloads/EdgeFolio.apk` SHA256 `8ea3f4ce8a8d4d8455c436a893ad5cf78a2621da882870742719ff081dbe9002` | **Website yes** (2026-11-30). **Play: owner to upload** the AAB → Closed testing (Alpha) → Send for review. |
+| Cloud API (`VPS/cloud`, PM2 `edgefolio-cloud`, port 3090) | `0e7805a` (kiosk + xlsx + face-on-phone + PC-linked leave) | **Yes**, deployed 2026-11-30. Tests 70/70. `deploy-cloud.sh` runs `CI=true pnpm install --prod --frozen-lockfile --ignore-workspace` when packages are missing (a plain install on the VPS picks up a parent workspace and fails). |
+| App 1.0.46 (versionCode 56) | `APK/play-store-assets/release/edgefolio-1.0.46-56.aab` (+ `mapping-1.0.46.txt`); website copy `VPS/marketing/downloads/EdgeFolio.apk` SHA256 `8ea3f4ce8a8d4d8455c436a893ad5cf78a2621da882870742719ff081dbe9002` | **Website yes; Play Alpha uploaded by owner 2026-11-30.** |
 | App 1.0.45 (55) | — | Play Alpha: uploaded by owner 2026-11-30. Website had it until 1.0.46 goes up. |
-| Windows EDGE 1.0.13 | `dist-exe/` | Yes (website). |
-| Marketing site | `129e51d` live; `privacy-policy.html` edited (face templates not on our servers) | **Deploy that page only after the face purge below.** |
+| Windows EDGE 1.0.14 | `dist-exe/` (repo root) | **Yes** (website, 2026-11-30): leave from the app (pull/push). Setup SHA256 `1f5aa944…0b1e`, Portable `780ee369…375b`. |
+| Marketing site | `0e7805a` | **Yes** (2026-11-30): new theme, `/attendance-app`, restyled home, privacy text (face templates not on our servers, effective 30 Nov). Deploy: `D:\ef-deploy\deploy-marketing.sh`. |
 
 **Deploy scripts live in `D:\ef-deploy\`** (outside git; the Claude scratchpad temp folder gets wiped):
 - `deploy-cloud.sh` — git pull + pnpm install when needed + node --check + `pm2 restart edgefolio-cloud` + health. Run:
@@ -36,22 +36,13 @@ $//' /tmp/deploy-cloud.sh && bash /tmp/deploy-cloud.sh"`.
 - Auto mode blocks production deploys — the owner switches Claude Code to manual mode first.
 
 **Next steps, in order**
-1. Owner uploads the 1.0.46 AAB to Play Alpha (cloud + website are done).
+1. Done 2026-11-30: cloud, website APK 1.0.46, Play Alpha 1.0.46, marketing site, EDGE 1.0.14, face purge (2 removed, 0 left).
 2. Phone test 1.0.46: Excel export opens in Excel; Face ID enrol + attendance (template now on the phone);
    Company → Kiosk phones → Add → pair a 2nd phone from the setup screen ("Set up this phone as an attendance
    kiosk") → enrol 2 staff → scan in / out; revoke. Plus the 1.0.45 checks (leave approval, Late/Early chips).
-3. **Face purge, 14 days after 1.0.46 is live (~2026-12-14):** on the VPS
-   `cd /root/projects/public-credit/edgefolio/VPS/cloud && node scripts/purge-face-embeddings.js` (count) then `--yes`.
-   Then deploy the marketing site (privacy text) and update the Play Data safety form (face data not collected by servers).
-   Testers still on 1.0.45 must update: new enrolments on 1.0.45 no longer work with the cloud.
-
-**Built 2026-11-30, NOT deployed yet (commit after 81875e6)**
-- New marketing theme (`VPS/marketing/theme/site.css` + `site.js`, mobile-first, reveal/flip/typewriter), new page
-  `/attendance-app` (phone app: "your phone is the attendance machine", app vs machine), home page restyled with an
-  app section; sitemap updated. Deploy = git pull + `pm2 restart edgefolio-marketing`. NOTE: the same pull also
-  publishes the privacy-policy face text — see the face purge step above.
-- PC-linked leave from the app (`APK/LEAVE_AND_LATE_PLAN.md` §8): cloud part ready (deploy cloud), EDGE part needs
-  EDGE **1.0.14** build + website upload (not built yet).
+3. Owner to update the Play **Data safety** form: face data is processed on the device and not collected by our servers.
+4. Test PC-linked leave: phone (PC-linked company) → request leave → EDGE 1.0.14 Leave Management shows it
+   ("[From app]") → approve → phone shows Approved + notification.
 
 **Open items (not started)**
 - Owner to verify 2026 festival dates in `VPS/cloud/src/data/holidaySuggestions.js`; add next year's table yearly.
@@ -318,7 +309,7 @@ desktop-side behavior unaffected, that commit only touches the mobile build). Ve
 SHA256 matched between local build and the VPS copy (`sha256sum` over plink),
 `/download` and `/download/portable` both return 200 on a full download.
 
-**Current live installer: v1.0.13, deployed 2026-11-05.** `EdgeFolio-Setup.exe` SHA256
+**Current live installer: v1.0.14, deployed 2026-11-30** (Setup SHA256 `1f5aa944c33e7753b4644d154b1d22653de3c0b7a90cb993a0d2f2aa83150b1e`, Portable `780ee3691ff801dc4c07e339e56ca49d9cad147523e88e57cc40f161a564375b`; upload as `.part` then `D:\ef-deploy\exe-finish.sh` checks + moves). Previous: **v1.0.13, deployed 2026-11-05.** `EdgeFolio-Setup.exe` SHA256
 `59376f4e8341bbec58217467a0f14a2531563912a427ae94e9cc87220e3592a1`; `EdgeFolio-Portable.exe` SHA256
 `e03305eb7c66cd977c3d1cc8e2e2e2fc5d46b573cc95bbbf3d944a647de5974e`. Verified SHA256 local = VPS. Adds
 shift sync to the cloud (`readReference` sends `workingHours` + `shifts`, employees send `shiftId`;
