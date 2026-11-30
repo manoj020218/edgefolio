@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>EdgeFolio — Offline Payroll &amp; Attendance for Indian SMEs</title>
 
   <!-- Primary Meta -->
@@ -37,7 +37,7 @@
   <link rel="apple-touch-icon" href="/icon-512.png" />
 
   <!-- Mobile Theme -->
-  <meta name="theme-color" content="#050b18" />
+  <meta name="theme-color" content="#07061a" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
   <!-- Structured Data (SoftwareApplication) -->
@@ -83,1112 +83,372 @@
   }
   </script>
 
-  <!-- Fonts -->
+
+  <!-- Fonts + shared theme -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/theme/site.css" />
   <style>
-    /* ── Reset & Root ── */
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-
-    :root {
-      --bg:       #050b18;
-      --bg2:      #080f22;
-      --bg3:      #0c1630;
-      --blue:     #2563eb;
-      --blue2:    #3b82f6;
-      --cyan:     #06b6d4;
-      --cyan2:    #22d3ee;
-      --green:    #10b981;
-      --green2:   #34d399;
-      --purple:   #8b5cf6;
-      --amber:    #f59e0b;
-      --red:      #ef4444;
-      --text:     #e2e8f0;
-      --muted:    #64748b;
-      --muted2:   #94a3b8;
-      --border:   rgba(255,255,255,0.07);
-      --glass:    rgba(255,255,255,0.04);
-      --glass2:   rgba(255,255,255,0.07);
-      --r:        16px;
-      --r-sm:     10px;
-      --r-full:   100px;
-    }
-
-    html { scroll-behavior: smooth; }
-
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-      overflow-x: hidden;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    /* ── Scrollbar ── */
-    ::-webkit-scrollbar { width: 3px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: var(--blue); border-radius: 2px; }
-
-    /* ── Gradient Text ── */
-    .g-text {
-      background: linear-gradient(135deg, var(--cyan2), var(--blue2), var(--purple));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-    }
-    .g-text-green {
-      background: linear-gradient(135deg, var(--green2), var(--cyan2));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-    }
-
-    /* ── Animated Background Gradient ── */
-    .animated-bg {
-      position: fixed; inset: 0; z-index: -1; pointer-events: none;
-      background: var(--bg);
-      overflow: hidden;
-    }
-    .animated-bg .orb {
-      position: absolute; border-radius: 50%;
-      filter: blur(80px); opacity: 0.15;
-      animation: orb-move 18s ease-in-out infinite alternate;
-    }
-    .animated-bg .orb-1 {
-      width: 300px; height: 300px;
-      top: -100px; left: -80px;
-      background: radial-gradient(var(--blue), transparent);
-    }
-    .animated-bg .orb-2 {
-      width: 250px; height: 250px;
-      top: 40%; right: -80px;
-      background: radial-gradient(var(--cyan), transparent);
-      animation-delay: -6s;
-    }
-    .animated-bg .orb-3 {
-      width: 200px; height: 200px;
-      bottom: 20%; left: 20%;
-      background: radial-gradient(var(--purple), transparent);
-      animation-delay: -12s;
-    }
-    @keyframes orb-move {
-      0%   { transform: translate(0, 0) scale(1); }
-      33%  { transform: translate(30px, -20px) scale(1.1); }
-      66%  { transform: translate(-20px, 30px) scale(0.9); }
-      100% { transform: translate(10px, 10px) scale(1.05); }
-    }
-
-    /* ── Grid Lines Background ── */
-    .grid-bg {
-      position: absolute; inset: 0; pointer-events: none;
-      background-image:
-        linear-gradient(rgba(37,99,235,0.06) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(37,99,235,0.06) 1px, transparent 1px);
-      background-size: 50px 50px;
-    }
-
-    /* ── Utilities ── */
-    .container { width: 100%; padding: 0 20px; }
-    .tag {
-      display: inline-flex; align-items: center; gap: 6px;
-      background: rgba(37,99,235,0.12); border: 1px solid rgba(37,99,235,0.3);
-      color: var(--blue2); font-size: 11px; font-weight: 600;
-      text-transform: uppercase; letter-spacing: 1.2px;
-      padding: 5px 12px; border-radius: var(--r-full);
-    }
-    .tag-cyan {
-      background: rgba(6,182,212,0.1); border-color: rgba(6,182,212,0.3);
-      color: var(--cyan2);
-    }
-    .section-title {
-      font-size: 28px; font-weight: 800;
-      letter-spacing: -0.5px; line-height: 1.2;
-      margin: 12px 0; color: white;
-    }
-    .section-sub { font-size: 15px; color: var(--muted2); line-height: 1.7; }
-
-    .btn-primary {
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-      width: 100%; padding: 16px 24px;
-      background: linear-gradient(135deg, var(--blue), var(--cyan));
-      color: white; font-weight: 700; font-size: 16px;
-      border: none; border-radius: var(--r);
-      cursor: pointer; text-decoration: none;
-      transition: all 0.3s ease;
-      box-shadow: 0 4px 24px rgba(37,99,235,0.4);
-      -webkit-tap-highlight-color: transparent;
-    }
-    .btn-primary:active { transform: scale(0.97); }
-    .btn-outline {
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-      width: 100%; padding: 15px 24px;
-      background: transparent; color: var(--text);
-      font-weight: 600; font-size: 15px;
-      border: 1px solid var(--border); border-radius: var(--r);
-      cursor: pointer; text-decoration: none;
-      transition: all 0.3s ease;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .btn-outline:active { background: var(--glass2); }
-    .chip {
-      display: inline-flex; align-items: center;
-      padding: 4px 10px; border-radius: var(--r-full);
-      font-size: 11px; font-weight: 500;
-      background: var(--glass); border: 1px solid var(--border);
-      color: var(--muted2);
-    }
-
-    /* ── Glass Cards ── */
-    .card {
-      background: var(--glass); border: 1px solid var(--border);
-      border-radius: var(--r); padding: 24px;
-      backdrop-filter: blur(12px);
-    }
-    .card-hover {
-      transition: all 0.35s cubic-bezier(.4,0,.2,1);
-    }
-    .card-hover:active {
-      transform: scale(0.98);
-      border-color: rgba(37,99,235,0.3);
-    }
-
-    /* ── Pulsing Dot ── */
-    .pulse-dot {
-      width: 7px; height: 7px; border-radius: 50%;
-      background: var(--green2); flex-shrink: 0;
-      animation: blink 2s ease-in-out infinite;
-    }
-    @keyframes blink {
-      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(52,211,153,0.4); }
-      50% { opacity: 0.7; box-shadow: 0 0 0 6px rgba(52,211,153,0); }
-    }
-
-    /* ════════════════════════════════════
-       NAV
-    ════════════════════════════════════ */
-    nav {
-      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
-      padding: 14px 20px;
-      background: rgba(5,11,24,0.85);
-      backdrop-filter: blur(20px);
-      border-bottom: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: space-between;
-      transition: box-shadow 0.3s;
-    }
-    .nav-logo {
-      display: flex; align-items: center; gap: 9px;
-      text-decoration: none; font-weight: 800; font-size: 19px; color: white;
-    }
-    .nav-icon {
-      width: 34px; height: 34px;
-      background: linear-gradient(135deg, var(--blue), var(--cyan));
-      border-radius: 9px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 16px;
-    }
-    .nav-right { display: flex; align-items: center; gap: 10px; }
-    .nav-badge {
-      display: flex; align-items: center; gap: 5px;
-      background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3);
-      color: var(--green2); font-size: 11px; font-weight: 600;
-      padding: 5px 10px; border-radius: var(--r-full);
-    }
-    .nav-dl {
-      background: linear-gradient(135deg, var(--blue), var(--cyan));
-      color: white; font-weight: 700; font-size: 13px;
-      border: none; border-radius: 8px;
-      padding: 8px 14px; cursor: pointer; text-decoration: none;
-      box-shadow: 0 2px 12px rgba(37,99,235,0.4);
-    }
-
-    /* ════════════════════════════════════
-       HERO
-    ════════════════════════════════════ */
-    #hero {
-      min-height: 100svh;
-      padding: 100px 20px 60px;
-      position: relative; overflow: hidden;
-      display: flex; align-items: center;
-    }
-    .hero-inner { position: relative; z-index: 1; width: 100%; }
-    .hero-live {
-      display: inline-flex; align-items: center; gap: 7px;
-      background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.3);
-      color: var(--green2); font-size: 12px; font-weight: 600;
-      padding: 6px 14px; border-radius: var(--r-full);
-      margin-bottom: 20px;
-    }
-    #hero h1 {
-      font-size: 38px; font-weight: 900;
-      line-height: 1.1; letter-spacing: -1.5px;
-      color: white; margin-bottom: 18px;
-    }
-    #hero p {
-      font-size: 16px; color: var(--muted2);
-      line-height: 1.75; margin-bottom: 32px;
-    }
-    .hero-cta-stack { display: flex; flex-direction: column; gap: 12px; }
-
-    /* Stats chips row */
-    .hero-chips {
-      display: flex; flex-wrap: wrap; gap: 8px;
-      margin-top: 32px;
-    }
-
-    /* Mini dashboard card */
-    .hero-dashboard {
-      margin-top: 36px;
-      background: var(--bg3); border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 20px; padding: 20px;
-      box-shadow: 0 20px 60px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06);
-      animation: float 5s ease-in-out infinite;
-    }
-    @keyframes float {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-8px); }
-    }
-    .db-header {
-      display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 16px;
-    }
-    .db-title { font-size: 12px; color: var(--muted2); font-weight: 500; }
-    .db-status {
-      display: flex; align-items: center; gap: 5px;
-      font-size: 11px; color: var(--green2); font-weight: 600;
-    }
-    .db-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
-    .db-stat {
-      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
-      border-radius: 10px; padding: 12px; text-align: center;
-    }
-    .db-stat .v { font-size: 20px; font-weight: 800; }
-    .db-stat .l { font-size: 9px; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
-    .db-bars { display: flex; flex-direction: column; gap: 8px; }
-    .db-bar-row { }
-    .db-bar-meta { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted2); margin-bottom: 4px; }
-    .db-bar-track { height: 5px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden; }
-    .db-bar-fill { height: 100%; border-radius: 3px; animation: bar-in 1.2s ease-out forwards; }
-    @keyframes bar-in {
-      from { width: 0% !important; }
-    }
-
-    /* ════════════════════════════════════
-       TRUST STRIP
-    ════════════════════════════════════ */
-    .trust-strip {
-      padding: 24px 20px;
-      border-top: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-    }
-    .trust-strip-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; text-align: center; }
-    .trust-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-    .trust-item {
-      display: flex; align-items: center; gap: 10px;
-      background: var(--glass); border: 1px solid var(--border);
-      border-radius: var(--r-sm); padding: 14px 14px;
-    }
-    .trust-icon { font-size: 22px; flex-shrink: 0; }
-    .trust-item .t { font-size: 13px; font-weight: 700; color: white; }
-    .trust-item .s { font-size: 11px; color: var(--muted2); margin-top: 1px; }
-
-    /* ════════════════════════════════════
-       FEATURES
-    ════════════════════════════════════ */
-    #features { padding: 80px 20px; }
-    .features-list { display: flex; flex-direction: column; gap: 14px; margin-top: 36px; }
-    .feature-item { padding: 22px; }
-    .fi-top { display: flex; align-items: flex-start; gap: 14px; }
-    .fi-icon {
-      width: 46px; height: 46px; flex-shrink: 0;
-      border-radius: 12px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 22px;
-    }
-    .fi-title { font-size: 16px; font-weight: 700; color: white; margin-bottom: 4px; }
-    .fi-desc { font-size: 13px; color: var(--muted2); line-height: 1.65; }
-    .fi-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-    .fi-chip {
-      font-size: 10px; font-weight: 600; padding: 3px 9px;
-      border-radius: var(--r-full); border: 1px solid;
-    }
-
-    /* ════════════════════════════════════
-       PAYSLIP PREVIEW
-    ════════════════════════════════════ */
-    #payslip { padding: 80px 20px; background: var(--bg2); }
-    .payslip-card {
-      background: var(--bg3); border: 1px solid var(--border);
-      border-radius: 20px; padding: 24px;
-      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-    }
-    .ps-header {
-      display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 20px; padding-bottom: 16px;
-      border-bottom: 1px solid var(--border);
-    }
-    .ps-company { font-size: 13px; font-weight: 700; color: white; }
-    .ps-month { font-size: 11px; color: var(--muted2); margin-top: 2px; }
-    .ps-stamp {
-      background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3);
-      color: var(--green2); font-size: 10px; font-weight: 700;
-      padding: 4px 10px; border-radius: 6px; text-transform: uppercase;
-    }
-    .ps-emp { margin-bottom: 16px; }
-    .ps-emp-name { font-size: 16px; font-weight: 700; color: white; }
-    .ps-emp-dept { font-size: 12px; color: var(--muted2); }
-    .ps-row {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
-      font-size: 13px;
-    }
-    .ps-row:last-child { border-bottom: none; }
-    .ps-row .lbl { color: var(--muted2); }
-    .ps-row .val { font-weight: 600; color: var(--text); }
-    .ps-row .val.minus { color: #f87171; }
-    .ps-total {
-      margin-top: 14px; padding: 14px;
-      background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.2);
-      border-radius: var(--r-sm);
-      display: flex; align-items: center; justify-content: space-between;
-    }
-    .ps-total .lbl { font-size: 13px; font-weight: 700; color: white; }
-    .ps-total .val { font-size: 18px; font-weight: 800; color: var(--green2); }
-
-    /* compliance badges */
-    .compliance-row {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
-      margin-top: 24px;
-    }
-    .comp-badge {
-      text-align: center; padding: 14px 10px;
-      background: var(--glass); border: 1px solid var(--border);
-      border-radius: var(--r-sm);
-    }
-    .comp-badge .icon { font-size: 20px; margin-bottom: 6px; }
-    .comp-badge .label { font-size: 13px; font-weight: 700; color: white; }
-    .comp-badge .value { font-size: 11px; color: var(--muted2); margin-top: 2px; }
-
-    /* ════════════════════════════════════
-       HOW IT WORKS
-    ════════════════════════════════════ */
-    #how { padding: 80px 20px; }
-    .steps { display: flex; flex-direction: column; gap: 0; margin-top: 36px; }
-    .step {
-      display: flex; gap: 18px;
-      position: relative;
-    }
-    .step-left {
-      display: flex; flex-direction: column; align-items: center;
-      flex-shrink: 0;
-    }
-    .step-num {
-      width: 44px; height: 44px; border-radius: 50%;
-      background: linear-gradient(135deg, var(--blue), var(--cyan));
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 16px; color: white; flex-shrink: 0;
-      box-shadow: 0 0 20px rgba(37,99,235,0.4);
-      position: relative; z-index: 1;
-    }
-    .step-line {
-      width: 2px; flex: 1; min-height: 40px;
-      background: linear-gradient(180deg, rgba(37,99,235,0.5), rgba(6,182,212,0.1));
-      margin: 6px 0;
-    }
-    .step:last-child .step-line { display: none; }
-    .step-content { flex: 1; padding-bottom: 32px; }
-    .step-content h3 { font-size: 17px; font-weight: 700; color: white; margin-bottom: 8px; margin-top: 10px; }
-    .step-content p { font-size: 14px; color: var(--muted2); line-height: 1.65; }
-    .step-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-
-    /* ════════════════════════════════════
-       ABOUT
-    ════════════════════════════════════ */
-    #about { padding: 80px 20px; background: var(--bg2); }
-    .about-intro { font-size: 16px; color: var(--muted2); line-height: 1.8; margin-bottom: 14px; }
-    .about-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 28px; }
-    .about-stat {
-      background: var(--glass); border: 1px solid var(--border);
-      border-radius: var(--r); padding: 20px;
-      text-align: center;
-    }
-    .about-stat .icon { font-size: 28px; margin-bottom: 8px; }
-    .about-stat .big { font-size: 24px; font-weight: 800; color: white; }
-    .about-stat .sm { font-size: 12px; color: var(--muted2); margin-top: 4px; }
-    .tech-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
-    .tech-pill {
-      padding: 7px 14px; border-radius: var(--r-full);
-      font-size: 12px; font-weight: 500;
-      background: var(--glass); border: 1px solid var(--border);
-      color: var(--muted2);
-    }
-
-    /* ════════════════════════════════════
-       CTA
-    ════════════════════════════════════ */
-    #cta {
-      padding: 80px 20px; text-align: center;
-      position: relative; overflow: hidden;
-    }
-    #cta h2 { font-size: 30px; font-weight: 900; letter-spacing: -0.5px; margin: 12px 0 16px; color: white; }
-    #cta p { font-size: 15px; color: var(--muted2); line-height: 1.7; margin-bottom: 32px; }
-    .cta-note { font-size: 12px; color: var(--muted); margin-top: 16px; }
-    .cta-cta-stack { display: flex; flex-direction: column; gap: 12px; }
-
-    /* ════════════════════════════════════
-       CONTACT
-    ════════════════════════════════════ */
-    #contact { padding: 80px 20px; }
-    .contact-list { display: flex; flex-direction: column; gap: 12px; margin-top: 28px; }
-    .contact-item {
-      display: flex; align-items: center; gap: 14px;
-      padding: 18px 20px;
-    }
-    .ci-icon {
-      width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0;
-      display: flex; align-items: center; justify-content: center; font-size: 20px;
-    }
-    .ci-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
-    .ci-value { font-size: 15px; font-weight: 600; color: white; margin-top: 2px; }
-    .ci-value a { color: white; text-decoration: none; }
-
-    /* ════════════════════════════════════
-       FOOTER
-    ════════════════════════════════════ */
-    footer {
-      background: var(--bg2);
-      border-top: 1px solid var(--border);
-      padding: 36px 20px 40px;
-    }
-    .footer-logo {
-      display: flex; align-items: center; gap: 9px;
-      font-weight: 800; font-size: 18px; color: white;
-      text-decoration: none; margin-bottom: 12px;
-    }
-    .footer-desc { font-size: 14px; color: var(--muted2); line-height: 1.7; margin-bottom: 28px; }
-    .footer-links-row {
-      display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 28px;
-    }
-    .footer-links-row a {
-      color: var(--muted2); text-decoration: none; font-size: 14px;
-      padding: 6px 12px; border-radius: var(--r-sm);
-      border: 1px solid var(--border); background: var(--glass);
-      transition: all 0.2s;
-    }
-    .footer-links-row a:active { background: var(--glass2); color: white; }
-    .footer-bottom {
-      padding-top: 20px; border-top: 1px solid var(--border);
-      text-align: center; font-size: 12px; color: var(--muted);
-    }
-
-    /* ════════════════════════════════════
-       ANIMATIONS
-    ════════════════════════════════════ */
-
-    /* Fade-up on scroll */
-    .anim-fade {
-      opacity: 0;
-      transform: translateY(32px);
-      transition: opacity 0.65s ease, transform 0.65s ease;
-    }
-    .anim-fade.show { opacity: 1; transform: none; }
-    .anim-fade.d1 { transition-delay: 0.1s; }
-    .anim-fade.d2 { transition-delay: 0.2s; }
-    .anim-fade.d3 { transition-delay: 0.3s; }
-    .anim-fade.d4 { transition-delay: 0.4s; }
-    .anim-fade.d5 { transition-delay: 0.5s; }
-
-    /* Scale-in */
-    .anim-scale {
-      opacity: 0; transform: scale(0.9);
-      transition: opacity 0.5s ease, transform 0.5s cubic-bezier(.17,.67,.42,1.3);
-    }
-    .anim-scale.show { opacity: 1; transform: scale(1); }
-
-    /* Slide from right */
-    .anim-right {
-      opacity: 0; transform: translateX(30px);
-      transition: opacity 0.6s ease, transform 0.6s ease;
-    }
-    .anim-right.show { opacity: 1; transform: none; }
-
-    /* Hero (above the fold) animates with pure CSS so it ALWAYS ends visible — it used to
-       wait for the IntersectionObserver script, and on slow phones / in-app browsers
-       (WhatsApp, Instagram) the top of the page stayed blank. */
-    @keyframes hero-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
-    .hero-inner .anim-fade, .hero-inner .anim-scale {
-      opacity: 1; transform: none; transition: none;
-      animation: hero-in 0.6s ease both;
-    }
-    .hero-inner .d1 { animation-delay: 0.1s; }
-    .hero-inner .d2 { animation-delay: 0.2s; }
-    .hero-inner .d3 { animation-delay: 0.3s; }
-    .hero-inner .d4 { animation-delay: 0.4s; }
-    .hero-inner .d5 { animation-delay: 0.5s; }
-    @media (prefers-reduced-motion: reduce) {
-      .hero-inner .anim-fade, .hero-inner .anim-scale { animation: none; }
-    }
-    /* Narrow phones: the header pill + button wrapped onto two lines */
-    @media (max-width: 440px) {
-      .nav-badge { display: none; }
-      .nav-dl { white-space: nowrap; }
-    }
-
-    /* Number counter animation */
-    .count { display: inline-block; }
-
-    /* Shimmer divider */
-    .shimmer-line {
-      height: 1px; width: 100%;
-      background: linear-gradient(90deg, transparent, rgba(37,99,235,0.5), rgba(6,182,212,0.5), transparent);
-      background-size: 200% 100%;
-      animation: shimmer 3s linear infinite;
-    }
-    @keyframes shimmer { from { background-position: 200% center; } to { background-position: -200% center; } }
-
-    /* Glow pulse on hero badge */
-    .hero-live { animation: glow-pulse 2.5s ease-in-out infinite; }
-    @keyframes glow-pulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0.2); }
-      50% { box-shadow: 0 0 0 8px rgba(16,185,129,0); }
-    }
-
-    /* Gradient moving border on CTA button */
-    .btn-primary {
-      background-size: 200% 100%;
-      background-position: left center;
-      background-image: linear-gradient(135deg, var(--blue) 0%, var(--cyan) 50%, var(--blue) 100%);
-      animation: btn-shift 4s linear infinite;
-    }
-    @keyframes btn-shift {
-      0%   { background-position: 0% center; }
-      100% { background-position: 200% center; }
-    }
-
-    /* Stagger reveal for trust grid */
-    .trust-item { transition: all 0.4s ease; }
+    /* Page-only bits: tap targets, hero dashboard mock, payslip preview. Mobile-first. */
+    .topbar .btn-sm, .foot-links a { min-height: 44px; }
+    .foot-links a { display: inline-flex; align-items: center; }
+    .lead + .lead { margin-top: 12px; }
+    .stack { margin-top: 22px; }
+    .hero-dash { padding: 18px; border-radius: 20px; background: var(--bg2); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+    .hd-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 13px; color: var(--muted); }
+    .hd-ok { display: inline-flex; align-items: center; gap: 6px; color: var(--green); font-weight: 700; font-size: 12px; }
+    .hd-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .hd-stats div { text-align: center; padding: 10px 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+    .hd-stats b { display: block; font-size: 20px; font-weight: 800; }
+    .hd-stats span { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+    .hd-bar { margin-top: 10px; }
+    .hd-bar p { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; }
+    .hd-bar i { display: block; height: 6px; border-radius: 3px; background: rgba(255,255,255,.07); overflow: hidden; }
+    .hd-bar i::after { content: ''; display: block; height: 100%; width: var(--w); border-radius: 3px; background: var(--grad); }
+    .app-promo { display: grid; gap: 28px; align-items: center; }
+    .app-promo .device img { width: 100%; height: auto; }
+    @media (min-width: 820px) { .app-promo { grid-template-columns: 1.1fr .9fr; } }
+    #payslip .ps { margin-top: 22px; padding: 18px; border-radius: 20px; background: var(--bg2); border: 1px solid var(--line); box-shadow: 0 20px 50px rgba(0,0,0,.35); max-width: 520px; }
+    #payslip .ps-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+    #payslip .ps-head b { display: block; font-size: 14.5px; }
+    #payslip .ps-head span { font-size: 12.5px; color: var(--muted); }
+    #payslip .ps-head em { flex: none; font-style: normal; font-size: 11px; font-weight: 800; text-transform: uppercase; padding: 5px 10px; border-radius: 8px; color: var(--green); background: rgba(52,211,153,.12); border: 1px solid rgba(52,211,153,.3); }
+    #payslip .ps-emp { margin-bottom: 8px; }
+    #payslip .ps-emp b { display: block; font-size: 16.5px; }
+    #payslip .ps-emp span { font-size: 13px; color: var(--muted); }
+    #payslip .ps-row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.05); font-size: 14.5px; color: var(--muted); }
+    #payslip .ps-row b { font-weight: 700; color: var(--text); white-space: nowrap; }
+    #payslip .ps-row.gross, #payslip .ps-row.gross b { color: var(--blue); }
+    #payslip .ps-row b.minus { color: var(--red); }
+    #payslip .ps-total { margin-top: 14px; padding: 14px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; background: rgba(52,211,153,.08); border: 1px solid rgba(52,211,153,.25); font-weight: 700; }
+    #payslip .ps-total b { font-size: 20px; font-weight: 800; color: var(--green); }
+    #payslip .comp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; max-width: 520px; }
+    #payslip .comp div { text-align: center; padding: 14px 6px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+    #payslip .comp span { display: block; font-size: 20px; margin-bottom: 4px; }
+    #payslip .comp b { display: block; font-size: 14px; }
+    #payslip .comp small { font-size: 11.5px; color: var(--muted); }
+    .contact-row { display: flex; align-items: center; gap: 14px; }
+    .contact-row p { font-size: 11.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+    .contact-row a { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; font-weight: 700; color: var(--text); }
   </style>
 </head>
 <body>
+<div class="aurora" aria-hidden="true"></div>
 
-<!-- Animated background -->
-<div class="animated-bg" aria-hidden="true">
-  <div class="orb orb-1"></div>
-  <div class="orb orb-2"></div>
-  <div class="orb orb-3"></div>
-</div>
+<header class="topbar">
+  <a href="/" class="brand"><span class="brand-mark">💼</span>EdgeFolio</a>
+  <nav class="topnav" aria-label="Page sections">
+    <a href="#features">Features</a>
+    <a href="#payslip">Payslip</a>
+    <a href="#how">How it works</a>
+    <a href="/attendance-app">Attendance app</a>
+    <a href="#about">About</a>
+    <a href="#contact">Contact</a>
+  </nav>
+  <a href="/onboard" class="btn btn-main btn-sm">Get Started Free</a>
+</header>
 
-<!-- ══════════ NAV ══════════ -->
-<nav id="nav">
-  <a href="#" class="nav-logo">
-    <div class="nav-icon">💼</div>
-    EdgeFolio
-  </a>
-  <div class="nav-right">
-    <div class="nav-badge">
-      <div class="pulse-dot"></div>
-      100% Free
-    </div>
-    <a href="/onboard" class="nav-dl">Get Started Free</a>
-  </div>
-</nav>
-
-<!-- ══════════ HERO ══════════ -->
-<section id="hero">
-  <div class="grid-bg" aria-hidden="true"></div>
-  <div class="hero-inner container">
-
-    <div class="hero-live anim-fade">
-      <div class="pulse-dot"></div>
-      Works 100% offline
-    </div>
-
-    <h1 class="anim-fade d1">
-      Payroll &amp; Attendance<br/>
-      <span class="g-text">Built for India</span>
-    </h1>
-
-    <p class="anim-fade d2">
-      Run payroll even when the internet is down. Biometric attendance from any brand of device, PF/ESI/PT auto-calculation, and salary slips — fully free on your Windows PC.
-    </p>
-
-    <div class="hero-cta-stack anim-fade d3">
-      <a href="/onboard" class="btn-primary">
-        ⬇&nbsp; Get Started — 100% Free
-      </a>
-      <a href="#features" class="btn-outline">
-        Explore Features →
-      </a>
-    </div>
-
-    <div class="hero-chips anim-fade d4">
-      <span class="chip">✦ Free forever, no limits</span>
-      <span class="chip">✦ Any brand of biometric device</span>
-      <span class="chip">✦ SQLite local DB</span>
-      <span class="chip">✦ No subscription</span>
-    </div>
-
-    <!-- Mini dashboard mockup -->
-    <div class="hero-dashboard anim-scale d5" aria-hidden="true">
-      <div class="db-header">
-        <span class="db-title">📊 Dashboard — Today</span>
-        <div class="db-status"><div class="pulse-dot"></div> Offline Active</div>
+<main>
+<!-- HERO -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow" data-reveal><span class="live-dot"></span>Works 100% offline · Built for India</span>
+      <h1 class="h-xl" data-reveal>Payroll &amp; attendance for your <span class="type grad-text" data-words="factory|shop|office|clinic">factory</span></h1>
+      <p class="lead" data-reveal>Run payroll even when the internet is down. Biometric attendance from any brand of device, PF/ESI/PT auto-calculation, and salary slips — fully free on your Windows PC.</p>
+      <div class="hero-ctas" data-reveal>
+        <a href="/onboard" class="btn btn-main" data-hero-cta>⬇&nbsp; Get Started — 100% Free</a>
+        <a href="#features" class="btn btn-ghost">Explore Features →</a>
       </div>
-      <div class="db-stats">
-        <div class="db-stat">
-          <div class="v g-text">47</div>
-          <div class="l">Employees</div>
-        </div>
-        <div class="db-stat">
-          <div class="v" style="color:var(--green2)">94%</div>
-          <div class="l">Attendance</div>
-        </div>
-        <div class="db-stat">
-          <div class="v" style="color:#a78bfa">₹2.4L</div>
-          <div class="l">Payroll</div>
-        </div>
-      </div>
-      <div class="db-bars">
-        <div class="db-bar-row">
-          <div class="db-bar-meta"><span>Manufacturing</span><span>28/32 present</span></div>
-          <div class="db-bar-track"><div class="db-bar-fill" style="width:87%;background:linear-gradient(90deg,#2563eb,#06b6d4)"></div></div>
-        </div>
-        <div class="db-bar-row">
-          <div class="db-bar-meta"><span>Accounts</span><span>9/10 present</span></div>
-          <div class="db-bar-track"><div class="db-bar-fill" style="width:90%;background:linear-gradient(90deg,#8b5cf6,#22d3ee)"></div></div>
-        </div>
-        <div class="db-bar-row">
-          <div class="db-bar-meta"><span>Security</span><span>5/5 present</span></div>
-          <div class="db-bar-track"><div class="db-bar-fill" style="width:100%;background:linear-gradient(90deg,#10b981,#22d3ee)"></div></div>
-        </div>
+      <div class="chips" data-reveal>
+        <span class="chip">✦ Free forever, no limits</span>
+        <span class="chip">✦ Any brand of biometric device</span>
+        <span class="chip">✦ SQLite local DB</span>
+        <span class="chip">✦ No subscription</span>
       </div>
     </div>
 
+    <div class="hero-dash" aria-hidden="true" data-reveal>
+      <div class="hd-top"><span>📊 Dashboard — Today</span><span class="hd-ok"><span class="live-dot"></span>Offline Active</span></div>
+      <div class="hd-stats">
+        <div><b class="grad-text">47</b><span>Employees</span></div>
+        <div><b style="color:var(--green)">94%</b><span>Attendance</span></div>
+        <div><b style="color:#a78bfa">₹2.4L</b><span>Payroll</span></div>
+      </div>
+      <div class="hd-bar"><p><span>Manufacturing</span><span>28/32 present</span></p><i style="--w:87%"></i></div>
+      <div class="hd-bar"><p><span>Accounts</span><span>9/10 present</span></p><i style="--w:90%"></i></div>
+      <div class="hd-bar"><p><span>Security</span><span>5/5 present</span></p><i style="--w:100%"></i></div>
+    </div>
   </div>
 </section>
 
-<div class="shimmer-line"></div>
+<!-- PHONE APP PROMO -->
+<section id="app">
+  <div class="wrap app-promo">
+    <div>
+      <span class="eyebrow" data-reveal>New · Android app</span>
+      <h2 class="h-lg" data-reveal>Face attendance on your phone — no machine needed</h2>
+      <p class="lead" data-reveal>Staff mark attendance with a face scan and blink check plus location, or you keep one shared kiosk phone at the gate.</p>
+      <p class="lead" data-reveal>Shifts, late marks, leave approval and an Excel export for salary — all in the same app.</p>
+      <div class="hero-ctas" data-reveal>
+        <a href="/attendance-app" class="btn btn-main">See the attendance app →</a>
+        <a href="/download/apk" class="btn btn-ghost">Download the Android app</a>
+      </div>
+    </div>
+    <div class="device" data-reveal>
+      <img src="/img/app-home.webp" width="382" height="809" loading="lazy" alt="EdgeFolio app home screen" />
+    </div>
+  </div>
+</section>
 
-<!-- ══════════ TRUST STRIP ══════════ -->
-<div class="trust-strip">
-  <p class="trust-strip-label">Why Indian businesses choose EdgeFolio</p>
-  <div class="trust-grid">
-    <div class="trust-item anim-fade">
-      <div class="trust-icon">📡</div>
-      <div>
-        <div class="t">Offline First</div>
-        <div class="s">No internet needed</div>
-      </div>
+<!-- WHY (tap to reveal) -->
+<section id="why">
+  <div class="wrap">
+    <div class="center">
+      <span class="eyebrow" data-reveal>Why Indian businesses choose EdgeFolio</span>
+      <h2 class="h-lg" data-reveal>Built for how Indian SMEs really work</h2>
+      <p class="lead" data-reveal>Tap each card to see how EdgeFolio answers it.</p>
     </div>
-    <div class="trust-item anim-fade d1">
-      <div class="trust-icon">🏛️</div>
-      <div>
-        <div class="t">PF / ESI / PT</div>
-        <div class="s">Auto-calculated</div>
+    <div class="reveal-grid" style="margin-top:28px">
+      <div class="flip" role="button" tabindex="0" aria-expanded="false" data-reveal>
+        <div class="flip-in">
+          <div class="face-f"><span class="tag-no">📡 The problem</span><h3>Internet down on payday?</h3><p>Most payroll software needs a stable cloud connection.</p><span class="tap-hint">Tap to see the EdgeFolio way</span></div>
+          <div class="face-b"><span class="tag-yes">📡 Offline First</span><h3>No internet needed.</h3><p>Everything runs locally on your PC. Cloud sync is just a safety net when you are back online.</p></div>
+        </div>
       </div>
-    </div>
-    <div class="trust-item anim-fade d2">
-      <div class="trust-icon">👆</div>
-      <div>
-        <div class="t">Any Brand Device</div>
-        <div class="s">No hardware lock-in</div>
+      <div class="flip" role="button" tabindex="0" aria-expanded="false" data-reveal>
+        <div class="flip-in">
+          <div class="face-f"><span class="tag-no">🏛️ The problem</span><h3>PF, ESI and PT every month?</h3><p>Doing the compliance maths by hand is slow and risky.</p><span class="tap-hint">Tap to see the EdgeFolio way</span></div>
+          <div class="face-b"><span class="tag-yes">🏛️ PF / ESI / PT</span><h3>Auto-calculated.</h3><p>PF, ESI and Professional Tax are worked out every month, with EPF challan export and state-wise PT slabs.</p></div>
+        </div>
       </div>
-    </div>
-    <div class="trust-item anim-fade d3">
-      <div class="trust-icon">🆓</div>
-      <div>
-        <div class="t">Fully Free</div>
-        <div class="s">No trial, no limits, no charges</div>
+      <div class="flip" role="button" tabindex="0" aria-expanded="false" data-reveal>
+        <div class="flip-in">
+          <div class="face-f"><span class="tag-no">👆 The problem</span><h3>Locked to one device brand?</h3><p>Switching attendance machines usually means switching software.</p><span class="tap-hint">Tap to see the EdgeFolio way</span></div>
+          <div class="face-b"><span class="tag-yes">👆 Any Brand Device</span><h3>No hardware lock-in.</h3><p>Fingerprint, face and card devices of any brand — buy from whoever you like.</p></div>
+        </div>
+      </div>
+      <div class="flip" role="button" tabindex="0" aria-expanded="false" data-reveal>
+        <div class="flip-in">
+          <div class="face-f"><span class="tag-no">🆓 The problem</span><h3>Trials, caps and subscriptions?</h3><p>Payroll tools often charge per employee or expire.</p><span class="tap-hint">Tap to see the EdgeFolio way</span></div>
+          <div class="face-b"><span class="tag-yes">🆓 Fully Free</span><h3>No trial, no limits, no charges.</h3><p>Free forever on Windows 10 / 11 — no subscription and no employee limit.</p></div>
+        </div>
+      </div>
+      <div class="flip" role="button" tabindex="0" aria-expanded="false" data-reveal>
+        <div class="flip-in">
+          <div class="face-f"><span class="tag-no">☁️ The problem</span><h3>Worried about losing your data?</h3><p>One crashed PC should not mean lost payroll history.</p><span class="tap-hint">Tap to see the EdgeFolio way</span></div>
+          <div class="face-b"><span class="tag-yes">☁️ Cloud Sync &amp; Backup</span><h3>Auto-pushed when online.</h3><p>30-day rolling backup with graceful offline fallback.</p></div>
+        </div>
       </div>
     </div>
   </div>
-</div>
+</section>
 
-<div class="shimmer-line"></div>
-
-<!-- ══════════ FEATURES ══════════ -->
+<!-- FEATURES -->
 <section id="features">
-  <div class="container">
-    <div class="anim-fade">
-      <div class="tag">✦ Features</div>
-      <h2 class="section-title">Everything your HR<br/>team needs</h2>
-      <p class="section-sub">All running locally — no cloud dependency for daily operations.</p>
-    </div>
-
-    <div class="features-list">
-
-      <div class="card card-hover anim-fade d1">
-        <div class="fi-top">
-          <div class="fi-icon" style="background:rgba(37,99,235,0.12)">📡</div>
-          <div>
-            <div class="fi-title">Offline-First Architecture</div>
-            <div class="fi-desc">Runs entirely on your PC with SQLite. No internet required. Syncs to cloud automatically when connectivity is back.</div>
-          </div>
-        </div>
-        <div class="fi-chips">
-          <span class="fi-chip" style="color:var(--cyan2);border-color:rgba(6,182,212,0.3)">SQLite WAL</span>
-          <span class="fi-chip" style="color:var(--blue2);border-color:rgba(37,99,235,0.3)">Local First</span>
-          <span class="fi-chip" style="color:var(--green2);border-color:rgba(16,185,129,0.3)">Cloud Fallback</span>
-        </div>
+  <div class="wrap">
+    <span class="eyebrow" data-reveal>✦ Features</span>
+    <h2 class="h-lg" data-reveal>Everything your HR team needs</h2>
+    <p class="lead" data-reveal>All running locally — no cloud dependency for daily operations.</p>
+    <div class="grid grid-3 stack">
+      <div class="card" data-reveal>
+        <div class="ico">📡</div>
+        <h3>Offline-First Architecture</h3>
+        <p>Runs entirely on your PC with SQLite. No internet required. Syncs to cloud automatically when connectivity is back.</p>
+        <div class="chips stack"><span class="chip">SQLite WAL</span><span class="chip">Local First</span><span class="chip">Cloud Fallback</span></div>
       </div>
-
-      <div class="card card-hover anim-fade d2">
-        <div class="fi-top">
-          <div class="fi-icon" style="background:rgba(16,185,129,0.12)">👆</div>
-          <div>
-            <div class="fi-title">Any Brand, Any Machine</div>
-            <div class="fi-desc">Built for universal device support — fingerprint (ZK, WitEasy M68), face recognition and card-based access control (U5), or any other brand via USB/Excel import. Buy attendance or access-control hardware from whoever you like — no vendor lock-in.</div>
-          </div>
-        </div>
-        <div class="fi-chips">
-          <span class="fi-chip" style="color:var(--green2);border-color:rgba(16,185,129,0.3)">Fingerprint (ZK / WitEasy)</span>
-          <span class="fi-chip" style="color:var(--green2);border-color:rgba(16,185,129,0.3)">Face &amp; Card (U5)</span>
-          <span class="fi-chip" style="color:var(--green2);border-color:rgba(16,185,129,0.3)">Any Brand via USB</span>
-        </div>
+      <div class="card" data-reveal>
+        <div class="ico">👆</div>
+        <h3>Any Brand, Any Machine</h3>
+        <p>Built for universal device support — fingerprint (ZK, WitEasy M68), face recognition and card-based access control (U5), or any other brand via USB/Excel import. Buy attendance or access-control hardware from whoever you like — no vendor lock-in.</p>
+        <div class="chips stack"><span class="chip">Fingerprint (ZK / WitEasy)</span><span class="chip">Face &amp; Card (U5)</span><span class="chip">Any Brand via USB</span></div>
       </div>
-
-      <div class="card card-hover anim-fade d3">
-        <div class="fi-top">
-          <div class="fi-icon" style="background:rgba(245,158,11,0.12)">💰</div>
-          <div>
-            <div class="fi-title">Payroll Processing</div>
-            <div class="fi-desc">One-click payroll. Auto-calculates earnings and deductions. Generates pay slips, bank advice, and payroll registers.</div>
-          </div>
-        </div>
-        <div class="fi-chips">
-          <span class="fi-chip" style="color:var(--amber);border-color:rgba(245,158,11,0.3)">Pay Slips</span>
-          <span class="fi-chip" style="color:var(--amber);border-color:rgba(245,158,11,0.3)">Bank Advice</span>
-          <span class="fi-chip" style="color:var(--amber);border-color:rgba(245,158,11,0.3)">PDF Export</span>
-        </div>
+      <div class="card" data-reveal>
+        <div class="ico">💰</div>
+        <h3>Payroll Processing</h3>
+        <p>One-click payroll. Auto-calculates earnings and deductions. Generates pay slips, bank advice, and payroll registers.</p>
+        <div class="chips stack"><span class="chip">Pay Slips</span><span class="chip">Bank Advice</span><span class="chip">PDF Export</span></div>
       </div>
-
-      <div class="card card-hover anim-fade d4">
-        <div class="fi-top">
-          <div class="fi-icon" style="background:rgba(139,92,246,0.12)">🏛️</div>
-          <div>
-            <div class="fi-title">Indian Compliance</div>
-            <div class="fi-desc">PF, ESI, and Professional Tax auto-calculated every month. Supports EPF challan export and state-wise PT slabs.</div>
-          </div>
-        </div>
-        <div class="fi-chips">
-          <span class="fi-chip" style="color:var(--purple);border-color:rgba(139,92,246,0.3)">PF 12%</span>
-          <span class="fi-chip" style="color:var(--purple);border-color:rgba(139,92,246,0.3)">ESI 0.75%</span>
-          <span class="fi-chip" style="color:var(--purple);border-color:rgba(139,92,246,0.3)">PT Slab</span>
-        </div>
+      <div class="card" data-reveal>
+        <div class="ico">🏛️</div>
+        <h3>Indian Compliance</h3>
+        <p>PF, ESI, and Professional Tax auto-calculated every month. Supports EPF challan export and state-wise PT slabs.</p>
+        <div class="chips stack"><span class="chip">PF 12%</span><span class="chip">ESI 0.75%</span><span class="chip">PT Slab</span></div>
       </div>
-
-      <div class="card card-hover anim-fade d5">
-        <div class="fi-top">
-          <div class="fi-icon" style="background:rgba(6,182,212,0.12)">☁️</div>
-          <div>
-            <div class="fi-title">Cloud Sync &amp; Backup</div>
-            <div class="fi-desc">Auto-pushes data to your cloud when online. 30-day rolling backup with graceful offline fallback.</div>
-          </div>
-        </div>
-        <div class="fi-chips">
-          <span class="fi-chip" style="color:var(--cyan2);border-color:rgba(6,182,212,0.3)">Auto Sync</span>
-          <span class="fi-chip" style="color:var(--cyan2);border-color:rgba(6,182,212,0.3)">30-day History</span>
-        </div>
+      <div class="card" data-reveal>
+        <div class="ico">☁️</div>
+        <h3>Cloud Sync &amp; Backup</h3>
+        <p>Auto-pushes data to your cloud when online. 30-day rolling backup with graceful offline fallback.</p>
+        <div class="chips stack"><span class="chip">Auto Sync</span><span class="chip">30-day History</span></div>
       </div>
-
-      <div class="card card-hover anim-fade">
-        <div class="fi-top">
-          <div class="fi-icon" style="background:rgba(239,68,68,0.12)">📊</div>
-          <div>
-            <div class="fi-title">Reports &amp; Analytics</div>
-            <div class="fi-desc">Attendance summaries, leave registers, cash book entries, and compliance reports. Export to PDF and Excel.</div>
-          </div>
-        </div>
-        <div class="fi-chips">
-          <span class="fi-chip" style="color:#f87171;border-color:rgba(239,68,68,0.3)">PDF / Excel</span>
-          <span class="fi-chip" style="color:#f87171;border-color:rgba(239,68,68,0.3)">Leave Reports</span>
-          <span class="fi-chip" style="color:#f87171;border-color:rgba(239,68,68,0.3)">Auto Schedule</span>
-        </div>
+      <div class="card" data-reveal>
+        <div class="ico">📊</div>
+        <h3>Reports &amp; Analytics</h3>
+        <p>Attendance summaries, leave registers, cash book entries, and compliance reports. Export to PDF and Excel.</p>
+        <div class="chips stack"><span class="chip">PDF / Excel</span><span class="chip">Leave Reports</span><span class="chip">Auto Schedule</span></div>
       </div>
-
     </div>
   </div>
 </section>
 
-<div class="shimmer-line"></div>
-
-<!-- ══════════ PAYSLIP ══════════ -->
+<!-- PAYSLIP -->
 <section id="payslip">
-  <div class="container">
-    <div class="anim-fade">
-      <div class="tag tag-cyan">✦ Live Preview</div>
-      <h2 class="section-title">See a real pay slip</h2>
-      <p class="section-sub">Every deduction auto-calculated. Print or share as PDF in one tap.</p>
+  <div class="wrap">
+    <span class="eyebrow" data-reveal>✦ Live Preview</span>
+    <h2 class="h-lg" data-reveal>See a real pay slip</h2>
+    <p class="lead" data-reveal>Every deduction auto-calculated. Print or share as PDF in one tap.</p>
+
+    <div class="ps" data-reveal>
+      <div class="ps-head">
+        <div><b>Acme Industries Pvt. Ltd.</b><span>Pay Slip — June 2025</span></div>
+        <em>✓ Generated</em>
+      </div>
+      <div class="ps-emp"><b>Ravi Kumar</b><span>Manufacturing · Emp #0042</span></div>
+      <div class="ps-row"><span>Basic Salary</span><b>₹ 15,000</b></div>
+      <div class="ps-row"><span>HRA (40%)</span><b>₹ 6,000</b></div>
+      <div class="ps-row"><span>Conveyance</span><b>₹ 1,600</b></div>
+      <div class="ps-row gross"><span>Gross Earnings</span><b>₹ 22,600</b></div>
+      <div class="ps-row"><span>PF (12%)</span><b class="minus">− ₹ 1,800</b></div>
+      <div class="ps-row"><span>ESI (0.75%)</span><b class="minus">− ₹ 170</b></div>
+      <div class="ps-row"><span>Professional Tax</span><b class="minus">− ₹ 200</b></div>
+      <div class="ps-total"><span>Net Take Home</span><b>₹ 20,430</b></div>
     </div>
 
-    <div class="payslip-card anim-scale" style="margin-top:28px">
-      <div class="ps-header">
-        <div>
-          <div class="ps-company">Acme Industries Pvt. Ltd.</div>
-          <div class="ps-month">Pay Slip — June 2025</div>
-        </div>
-        <div class="ps-stamp">✓ Generated</div>
-      </div>
-      <div class="ps-emp">
-        <div class="ps-emp-name">Ravi Kumar</div>
-        <div class="ps-emp-dept">Manufacturing · Emp #0042</div>
-      </div>
-      <div class="ps-row"><span class="lbl">Basic Salary</span><span class="val">₹ 15,000</span></div>
-      <div class="ps-row"><span class="lbl">HRA (40%)</span><span class="val">₹ 6,000</span></div>
-      <div class="ps-row"><span class="lbl">Conveyance</span><span class="val">₹ 1,600</span></div>
-      <div class="ps-row"><span class="lbl" style="color:var(--blue2);font-weight:600">Gross Earnings</span><span class="val" style="color:var(--blue2)">₹ 22,600</span></div>
-      <div class="ps-row"><span class="lbl">PF (12%)</span><span class="val minus">− ₹ 1,800</span></div>
-      <div class="ps-row"><span class="lbl">ESI (0.75%)</span><span class="val minus">− ₹ 170</span></div>
-      <div class="ps-row"><span class="lbl">Professional Tax</span><span class="val minus">− ₹ 200</span></div>
-      <div class="ps-total">
-        <span class="lbl">Net Take Home</span>
-        <span class="val">₹ 20,430</span>
-      </div>
-    </div>
-
-    <div class="compliance-row">
-      <div class="comp-badge anim-fade d1">
-        <div class="icon">🏦</div>
-        <div class="label">PF</div>
-        <div class="value">12% + 12%</div>
-      </div>
-      <div class="comp-badge anim-fade d2">
-        <div class="icon">🏥</div>
-        <div class="label">ESI</div>
-        <div class="value">0.75%+3.25%</div>
-      </div>
-      <div class="comp-badge anim-fade d3">
-        <div class="icon">📋</div>
-        <div class="label">PT</div>
-        <div class="value">State Slab</div>
-      </div>
+    <div class="comp" data-reveal>
+      <div><span>🏦</span><b>PF</b><small>12% + 12%</small></div>
+      <div><span>🏥</span><b>ESI</b><small>0.75%+3.25%</small></div>
+      <div><span>📋</span><b>PT</b><small>State Slab</small></div>
     </div>
   </div>
 </section>
 
-<div class="shimmer-line"></div>
-
-<!-- ══════════ HOW IT WORKS ══════════ -->
+<!-- HOW -->
 <section id="how">
-  <div class="container">
-    <div class="anim-fade">
-      <div class="tag">✦ Setup</div>
-      <h2 class="section-title">Up and running<br/>in minutes</h2>
-      <p class="section-sub">One .exe install — no server, no database config, no cloud account needed.</p>
-    </div>
-
-    <div class="steps" style="margin-top:36px">
-      <div class="step anim-fade d1">
-        <div class="step-left">
-          <div class="step-num">1</div>
-          <div class="step-line"></div>
-        </div>
-        <div class="step-content">
-          <h3>Install on Windows</h3>
-          <p>Download the .exe file and install. EdgeFolio runs a local backend with SQLite — everything on your machine.</p>
-          <div class="step-chips">
-            <span class="chip">Windows 10/11</span>
-            <span class="chip">Electron App</span>
-          </div>
-        </div>
+  <div class="wrap">
+    <span class="eyebrow" data-reveal>✦ Setup</span>
+    <h2 class="h-lg" data-reveal>Up and running in minutes</h2>
+    <p class="lead" data-reveal>One .exe install — no server, no database config, no cloud account needed.</p>
+    <div class="steps stack">
+      <div class="card" data-reveal>
+        <span class="num">1</span><h3>Install on Windows</h3>
+        <p>Download the .exe file and install. EdgeFolio runs a local backend with SQLite — everything on your machine.</p>
+        <div class="chips stack"><span class="chip">Windows 10/11</span><span class="chip">Electron App</span></div>
       </div>
-      <div class="step anim-fade d2">
-        <div class="step-left">
-          <div class="step-num">2</div>
-          <div class="step-line"></div>
-        </div>
-        <div class="step-content">
-          <h3>Add Employees &amp; Devices</h3>
-          <p>Import your employee list, connect your biometric machine (or upload USB Excel), and configure salary structures with deductions.</p>
-          <div class="step-chips">
-            <span class="chip">ZK Biometric</span>
-            <span class="chip">USB Excel</span>
-            <span class="chip">PF/ESI/PT</span>
-          </div>
-        </div>
+      <div class="card" data-reveal>
+        <span class="num">2</span><h3>Add Employees &amp; Devices</h3>
+        <p>Import your employee list, connect your biometric machine (or upload USB Excel), and configure salary structures with deductions.</p>
+        <div class="chips stack"><span class="chip">ZK Biometric</span><span class="chip">USB Excel</span><span class="chip">PF/ESI/PT</span></div>
       </div>
-      <div class="step anim-fade d3">
-        <div class="step-left">
-          <div class="step-num">3</div>
-          <div class="step-line"></div>
-        </div>
-        <div class="step-content">
-          <h3>Process Payroll Anytime</h3>
-          <p>Click "Run Payroll" — salaries, deductions, pay slips, and bank files are generated in seconds. Even during a power cut with mobile data off.</p>
-          <div class="step-chips">
-            <span class="chip">1-click payroll</span>
-            <span class="chip">PDF slips</span>
-            <span class="chip">Bank file</span>
-          </div>
-        </div>
+      <div class="card" data-reveal>
+        <span class="num">3</span><h3>Process Payroll Anytime</h3>
+        <p>Click "Run Payroll" — salaries, deductions, pay slips, and bank files are generated in seconds. Even during a power cut with mobile data off.</p>
+        <div class="chips stack"><span class="chip">1-click payroll</span><span class="chip">PDF slips</span><span class="chip">Bank file</span></div>
       </div>
     </div>
+    <p class="swipe-hint">Swipe for the next step →</p>
   </div>
 </section>
 
-<div class="shimmer-line"></div>
-
-<!-- ══════════ ABOUT ══════════ -->
+<!-- ABOUT -->
 <section id="about">
-  <div class="container">
-    <div class="anim-fade">
-      <div class="tag">✦ About</div>
-      <h2 class="section-title">Why we built<br/>EdgeFolio</h2>
+  <div class="wrap">
+    <span class="eyebrow" data-reveal>✦ About</span>
+    <h2 class="h-lg" data-reveal>Why we built EdgeFolio</h2>
+    <p class="lead" data-reveal>Indian factories and small businesses face a real problem: unreliable internet, frequent power cuts, and the need to pay employees on time — every single month.</p>
+    <p class="lead" data-reveal>Most payroll software assumes a stable cloud connection. We built EdgeFolio the other way — <b style="color:var(--text)">everything runs locally</b>, and the cloud is just your safety net.</p>
+    <p class="lead" data-reveal>Built by <b style="color:var(--text)">IOTSoft</b> — a team that works directly with factory floors, attendance machines, and SME payroll every day.</p>
+    <div class="grid grid-2 stack">
+      <div class="card" data-reveal><div class="ico">💾</div><h3 class="grad-text">Local</h3><p>Your data, your PC</p></div>
+      <div class="card" data-reveal><div class="ico">⚡</div><h3 class="grad-text">Fast</h3><p>No network latency</p></div>
+      <div class="card" data-reveal><div class="ico">🔒</div><h3 class="grad-text">Secure</h3><p>JWT auth + 2FA</p></div>
+      <div class="card" data-reveal><div class="ico">🆓</div><h3 class="grad-text">Free</h3><p>No subscription ever</p></div>
     </div>
-    <p class="about-intro anim-fade d1">
-      Indian factories and small businesses face a real problem: unreliable internet, frequent power cuts, and the need to pay employees on time — every single month.
-    </p>
-    <p class="about-intro anim-fade d2">
-      Most payroll software assumes a stable cloud connection. We built EdgeFolio the other way — <strong style="color:white">everything runs locally</strong>, and the cloud is just your safety net.
-    </p>
-    <p class="about-intro anim-fade d3" style="font-size:14px">
-      Built by <strong style="color:white">IOTSoft</strong> — a team that works directly with factory floors, attendance machines, and SME payroll every day.
-    </p>
-
-    <div class="about-stats">
-      <div class="about-stat anim-fade d1">
-        <div class="icon">💾</div>
-        <div class="big g-text">Local</div>
-        <div class="sm">Your data, your PC</div>
-      </div>
-      <div class="about-stat anim-fade d2">
-        <div class="icon">⚡</div>
-        <div class="big g-text">Fast</div>
-        <div class="sm">No network latency</div>
-      </div>
-      <div class="about-stat anim-fade d3">
-        <div class="icon">🔒</div>
-        <div class="big g-text">Secure</div>
-        <div class="sm">JWT auth + 2FA</div>
-      </div>
-      <div class="about-stat anim-fade d4">
-        <div class="icon">🆓</div>
-        <div class="big g-text">Free</div>
-        <div class="sm">No subscription ever</div>
-      </div>
-    </div>
-
-    <div class="tech-pills anim-fade">
-      <span class="tech-pill">React 18 + Vite</span>
-      <span class="tech-pill">Node.js + Express</span>
-      <span class="tech-pill">SQLite WAL</span>
-      <span class="tech-pill">Electron</span>
-      <span class="tech-pill">Windows .exe</span>
-      <span class="tech-pill">Tailwind CSS</span>
+    <div class="chips stack" data-reveal>
+      <span class="chip">React 18 + Vite</span><span class="chip">Node.js + Express</span><span class="chip">SQLite WAL</span><span class="chip">Electron</span><span class="chip">Windows .exe</span><span class="chip">Tailwind CSS</span>
     </div>
   </div>
 </section>
 
-<div class="shimmer-line"></div>
-
-<!-- ══════════ CTA ══════════ -->
-<section id="cta">
-  <div class="container" style="position:relative;z-index:1">
-    <div class="tag tag-cyan anim-fade" style="margin:0 auto 16px;display:inline-flex">⬇ Free Download</div>
-    <h2 class="anim-fade d1">Start managing payroll<br/><span class="g-text">the offline way</span></h2>
-    <p class="anim-fade d2">Free forever. No subscription. No cloud lock-in. Your data stays on your machine.</p>
-    <div class="cta-cta-stack anim-fade d3">
-      <a href="/onboard" class="btn-primary">
-        ⬇&nbsp; Get Started — 100% Free
-      </a>
-      <a href="#contact" class="btn-outline">
-        Need help? Contact us
-      </a>
+<!-- QUICK ANSWERS -->
+<section id="faq">
+  <div class="wrap" style="max-width:820px">
+    <span class="eyebrow" data-reveal>Questions</span>
+    <h2 class="h-lg" data-reveal>Quick answers</h2>
+    <div class="acc" style="margin-top:18px">
+      <div class="acc-item" data-reveal><button class="acc-btn" type="button" aria-expanded="false">Is EdgeFolio really free?</button><div class="acc-body"><div><p>Yes. Free forever — no subscription, no trial, no employee limit, no charges. Windows 10 / 11.</p></div></div></div>
+      <div class="acc-item" data-reveal><button class="acc-btn" type="button" aria-expanded="false">Does it work without internet?</button><div class="acc-body"><div><p>Yes. It runs entirely on your PC with SQLite, and syncs to your cloud automatically when connectivity is back.</p></div></div></div>
+      <div class="acc-item" data-reveal><button class="acc-btn" type="button" aria-expanded="false">Which attendance machines work?</button><div class="acc-body"><div><p>Fingerprint (ZK, WitEasy M68), face and card devices (U5), or any other brand via USB/Excel import.</p></div></div></div>
     </div>
-    <p class="cta-note anim-fade d4">Windows 10 / 11 · No trial, no employee limit, no charges</p>
   </div>
 </section>
 
-<div class="shimmer-line"></div>
+<!-- CTA -->
+<section id="cta" class="center">
+  <div class="wrap">
+    <div class="band" style="text-align:center;justify-items:center" data-reveal>
+      <div>
+        <span class="eyebrow">⬇ Free Download</span>
+        <h2 class="h-lg">Start managing payroll <span class="grad-text">the offline way</span></h2>
+        <p class="muted">Free forever. No subscription. No cloud lock-in. Your data stays on your machine.</p>
+      </div>
+      <div class="hero-ctas" style="width:100%;max-width:420px">
+        <a href="/onboard" class="btn btn-main">⬇&nbsp; Get Started — 100% Free</a>
+        <a href="#contact" class="btn btn-ghost">Need help? Contact us</a>
+      </div>
+      <p class="small">Windows 10 / 11 · No trial, no employee limit, no charges</p>
+    </div>
+  </div>
+</section>
 
-<!-- ══════════ CONTACT ══════════ -->
+<!-- CONTACT -->
 <section id="contact">
-  <div class="container">
-    <div class="anim-fade">
-      <div class="tag">✦ Contact</div>
-      <h2 class="section-title">We're here to help</h2>
-      <p class="section-sub">Questions about setup or custom integrations? Reach us directly.</p>
-    </div>
-    <div class="contact-list">
-      <div class="card contact-item anim-fade d1">
-        <div class="ci-icon" style="background:rgba(37,200,37,0.1)">💬</div>
-        <div>
-          <div class="ci-label">WhatsApp Support</div>
-          <div class="ci-value"><a href="https://wa.me/917240226566">+91 72402 26566</a></div>
-        </div>
+  <div class="wrap">
+    <span class="eyebrow" data-reveal>✦ Contact</span>
+    <h2 class="h-lg" data-reveal>We're here to help</h2>
+    <p class="lead" data-reveal>Questions about setup or custom integrations? Reach us directly.</p>
+    <div class="grid grid-2 stack">
+      <div class="card contact-row" data-reveal>
+        <div class="ico">💬</div>
+        <div><p>WhatsApp Support</p><a href="https://wa.me/917240226566">+91 72402 26566</a></div>
       </div>
-      <div class="card contact-item anim-fade d2">
-        <div class="ci-icon" style="background:rgba(37,99,235,0.1)">✉️</div>
-        <div>
-          <div class="ci-label">Email</div>
-          <div class="ci-value"><a href="mailto:iotsoft.in@gmail.com">iotsoft.in@gmail.com</a></div>
-        </div>
+      <div class="card contact-row" data-reveal>
+        <div class="ico">✉️</div>
+        <div><p>Email</p><a href="mailto:iotsoft.in@gmail.com">iotsoft.in@gmail.com</a></div>
       </div>
     </div>
   </div>
 </section>
+</main>
 
-<!-- ══════════ FOOTER ══════════ -->
 <footer>
-  <div class="container">
-    <a href="#" class="footer-logo">
-      <div class="nav-icon" style="width:30px;height:30px;font-size:14px">💼</div>
-      EdgeFolio
-    </a>
-    <p class="footer-desc">Offline-first payroll &amp; attendance for Indian factories and SMEs. Built with care by IOTSoft.</p>
-    <div class="footer-links-row">
+  <div class="wrap foot">
+    <div>
+      <span>© 2025 EdgeFolio by IOTSoft. All rights reserved.</span><br />
+      <span>Offline-first payroll &amp; attendance for Indian factories and SMEs. Built with care by IOTSoft.</span>
+    </div>
+    <div class="foot-links">
       <a href="/onboard">Get Started Free</a>
+      <a href="/download">Download for Windows</a>
+      <a href="/download/portable">Portable version</a>
+      <a href="/attendance-app">Attendance app</a>
       <a href="#features">Features</a>
       <a href="#how">How it works</a>
       <a href="#payslip">Payslip</a>
       <a href="/about">About Us</a>
-      <a href="/privacy">Privacy Policy</a>
-      <a href="/terms">Terms &amp; Conditions</a>
+      <a href="/privacy-policy">Privacy Policy</a>
+      <a href="/terms-and-conditions">Terms &amp; Conditions</a>
+      <a href="/delete-account">Delete account</a>
       <a href="#contact">Contact</a>
-    </div>
-    <div class="footer-bottom">
-      © 2025 EdgeFolio by IOTSoft. All rights reserved.
     </div>
   </div>
 </footer>
 
-<script>
-  // Nav shadow on scroll
-  const nav = document.getElementById('nav');
-  window.addEventListener('scroll', () => {
-    nav.style.boxShadow = window.scrollY > 10
-      ? '0 4px 30px rgba(0,0,0,0.5)'
-      : 'none';
-  }, { passive: true });
+<div class="dock" role="complementary" aria-label="Get EdgeFolio">
+  <div class="dock-text"><b>EdgeFolio</b>Free offline payroll &amp; attendance</div>
+  <a href="/onboard" class="btn btn-main btn-sm">Get EdgeFolio</a>
+</div>
 
-  // Intersection Observer for all animated elements. Browsers without it would leave every
-  // section invisible — show everything instead.
-  if (!('IntersectionObserver' in window)) {
-    document.querySelectorAll('.anim-fade, .anim-scale, .anim-right').forEach(el => el.classList.add('show'));
-  }
-  const io = !('IntersectionObserver' in window) ? { observe() {}, unobserve() {} } : new IntersectionObserver((entries) => {
-    entries.forEach(e => {
-      if (e.isIntersecting) {
-        e.target.classList.add('show');
-        io.unobserve(e.target);
-      }
-    });
-  }, { threshold: 0.12 });
-
-  document.querySelectorAll('.anim-fade, .anim-scale, .anim-right')
-    .forEach(el => io.observe(el));
-
-  // Smooth scroll for anchor links
-  document.querySelectorAll('a[href^="#"]').forEach(a => {
-    a.addEventListener('click', e => {
-      const target = document.querySelector(a.getAttribute('href'));
-      if (target) {
-        e.preventDefault();
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    });
-  });
-</script>
+<script src="/theme/site.js" defer></script>
 </body>
 </html>

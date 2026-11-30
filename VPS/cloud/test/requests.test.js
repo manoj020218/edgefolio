@@ -275,23 +275,75 @@ test('leave types: defaults, edit rules, effect on balance', async () => {
   assert.strictEqual((await create(e2, leaveBody('casual', '2025-06-02', '2025-06-02'))).status, 200);
 });
 
-test('PC-linked company: requests and leave types are managed in EDGE', async () => {
+test('PC-linked company: leave goes to the PC and its decision comes back; other types and approvals stay on the PC', async () => {
+  const { sha256 } = require('../src/routes/sync');
   const pc = await makeOrg('LEAVPC', 'PC Co');
-  await Organisation.updateOne({ _id: pc._id }, { $set: { edgeMachineId: 'machine-1' } });
+  await Organisation.updateOne({ _id: pc._id }, { $set: { edgeMachineId: 'machine-1', syncKeyHash: sha256('efs_test_key') } });
   await makeEmployee(pc, { empId: 'o1', empCode: 'OWN1', role: 'owner' });
   await makeEmployee(pc, { empId: 'e1', empCode: 'E1' });
   const [po, pe] = await Promise.all([client.login('LEAVPC', 'OWN1'), client.login('LEAVPC', 'E1')]);
-  const c = await create(pe, leaveBody('casual', '2025-03-11', '2025-03-11'));
-  assert.strictEqual(c.status, 409);
-  assert.strictEqual(c.body.error, 'MANAGED_IN_EDGE');
-  assert.deepStrictEqual((await client.get(`${S}/requests`, { token: pe })).body.data, []);
-  const bal = await client.get(`${S}/leave-balance`, { token: pe });
-  assert.strictEqual(bal.status, 200);
-  assert.deepStrictEqual(bal.body.data, { casual: 0, sick: 0, annual: 0 });
-  assert.strictEqual((await client.put(`${S}/leave-types`, { token: po, body: [{ key: 'casual', name: 'C', perYear: 2 }] })).body.error, 'MANAGED_IN_EDGE');
-  const id = 'b'.repeat(24);
-  assert.strictEqual((await client.post(`${S}/approvals/${id}/approve`, { token: po })).body.error, 'MANAGED_IN_EDGE');
+  const sync = async (method, path, body) => {
+    const r = await fetch(`${srv.url}/api/v1/sync${path}`, { method, headers: { 'content-type': 'application/json', 'x-sync-key': 'efs_test_key' }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, body: await r.json() };
+  };
+
+  // Leave is allowed (no quota check: the PC keeps balances); other types are not.
+  const c = await create(pe, leaveBody('casual', '2025-03-11', '2025-03-12'));
+  assert.strictEqual(c.status, 200);
+  assert.strictEqual(c.body.data.status, 'pending');
+  const other = await create(pe, { type: 'advance_salary', title: 'Advance', details: {} });
+  assert.deepStrictEqual([other.status, other.body.error], [409, 'MANAGED_IN_EDGE']);
+  assert.strictEqual((await client.get(`${S}/requests`, { token: pe })).body.data.length, 1);
+
+  // The PC pulls it, saves it, acks it; then it is not sent again.
+  const pull = await sync('GET', '/leave-requests');
+  assert.deepStrictEqual(pull.body.data.map((x) => [x.action, x.empId, x.leaveType, x.fromDate, x.toDate, x.days]), [['new', 'e1', 'casual', '2025-03-11', '2025-03-12', 2]]);
+  const leaveId = pull.body.data[0].leaveId;
+  assert.strictEqual(leaveId, `CLOUD-${c.body.data.id}`);
+  assert.strictEqual((await sync('POST', '/leave-requests/ack', { ids: [c.body.data.id] })).body.data.acked, 1);
+  assert.strictEqual((await sync('GET', '/leave-requests')).body.data.length, 0);
+
+  // Approvals stay on the PC.
+  assert.strictEqual((await client.post(`${S}/approvals/${c.body.data.id}/approve`, { token: po })).body.error, 'MANAGED_IN_EDGE');
   assert.deepStrictEqual((await client.get(`${S}/approvals`, { token: po })).body.data, []);
+  assert.strictEqual((await client.put(`${S}/leave-types`, { token: po, body: [{ key: 'casual', name: 'C', perYear: 2 }] })).body.error, 'MANAGED_IN_EDGE');
+
+  // PC snapshot: approves the app request and has one leave of its own.
+  const snap = await sync('PUT', '/leaves', { from: '2024-01-01', leaves: [
+    { leaveId, empId: 'e1', leaveType: 'casual', fromDate: '2025-03-11', toDate: '2025-03-12', days: 2, status: 'approved', approvedBy: 'hr@pc' },
+    { leaveId: 'LEAVE-AB12', empId: 'e1', leaveType: 'sick', fromDate: '2025-03-20', toDate: '2025-03-20', days: 1, status: 'approved', approvedBy: 'Admin' },
+    { leaveId: 'LEAVE-NOBODY', empId: 'ghost', leaveType: 'sick', fromDate: '2025-03-20', toDate: '2025-03-20', days: 1, status: 'approved' },
+  ] });
+  assert.deepStrictEqual(snap.body.data, { decided: 1, mirrored: 1, removed: 0, skipped: 1 });
+  const mine = (await client.get(`${S}/requests`, { token: pe })).body.data;
+  const app = mine.find((x) => x.id === c.body.data.id);
+  assert.deepStrictEqual([app.status, app.decidedByName], ['approved', 'hr@pc']);
+  assert.ok(mine.some((x) => x.details.leaveType === 'sick' && x.status === 'approved'));
+  // Both show on the calendar.
+  const cal = await calendar(pe, { month: "2025-03" });
+  const leaveDays = Object.values(byDate(cal)).filter((d) => d.status === 'leave').map((d) => d.date);
+  assert.deepStrictEqual(leaveDays, ['2025-03-11', '2025-03-12', '2025-03-20']);
+
+  // Same snapshot again changes nothing; a PC leave deleted on the PC disappears here.
+  assert.deepStrictEqual((await sync('PUT', '/leaves', { from: '2024-01-01', leaves: [{ leaveId, empId: 'e1', fromDate: '2025-03-11', toDate: '2025-03-12', status: 'approved' }] })).body.data, { decided: 0, mirrored: 0, removed: 1, skipped: 0 });
+
+  // Cancel after the PC has it → sent to the PC as a cancel.
+  const c2 = await create(pe, leaveBody('sick', '2025-04-08', '2025-04-08'));
+  await sync('POST', '/leave-requests/ack', { ids: [c2.body.data.id] });
+  assert.strictEqual((await client.post(`${S}/requests/${c2.body.data.id}/cancel`, { token: pe })).body.data.status, 'cancelled');
+  assert.deepStrictEqual((await sync('GET', '/leave-requests')).body.data.map((x) => [x.action, x.leaveId]), [['cancel', `CLOUD-${c2.body.data.id}`]]);
+  // A still-pending PC copy in a snapshot does not undo the cancel.
+  await sync('PUT', '/leaves', { from: '2024-01-01', leaves: [{ leaveId: `CLOUD-${c2.body.data.id}`, status: 'pending' }] });
+  assert.strictEqual((await client.get(`${S}/requests/${c2.body.data.id}`, { token: pe })).body.data.status, 'cancelled');
+
+  // Balances come from the PC (employee push).
+  await sync('PUT', '/employees', { employees: [
+    { empId: 'o1', empCode: 'OWN1', name: 'Owner', appRole: 'owner' },
+    { empId: 'e1', empCode: 'E1', name: 'E1', leaveBalance: { annual: 9, sick: 4, casual: 7.5 } },
+  ] });
+  const bal = await client.get(`${S}/leave-balance`, { token: pe });
+  assert.deepStrictEqual(bal.body.data, { casual: 7.5, sick: 4, annual: 9 });
+  assert.deepStrictEqual(bal.body.meta.types.map((t) => [t.key, t.remaining]), [['casual', 7.5], ['sick', 4], ['annual', 9], ['unpaid', null]]);
 });
 
 test('requests are isolated per company', async () => {

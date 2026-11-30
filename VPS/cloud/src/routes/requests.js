@@ -2,7 +2,9 @@
 /**
  * Employee requests + leave approval (LEAVE_AND_LATE_PLAN.md sections 2-4), under /api/v1/apk.
  * Same request shape the app already renders for EDGE. PC-linked companies approve in EdgeFolio for
- * Windows, so create / approve / reject / leave-types PUT answer 409 MANAGED_IN_EDGE for them.
+ * Windows: their employees can send LEAVE requests from the app (the PC pulls them through
+ * /sync/leave-requests and sends its decisions back with PUT /sync/leaves); other request types,
+ * approve / reject and leave-types PUT answer 409 MANAGED_IN_EDGE for them.
  */
 const express = require('express');
 const mongoose = require('mongoose');
@@ -34,6 +36,7 @@ function serialize(r, names = new Map()) {
     days: r.days ?? null, decisionNote: r.decisionNote || null, decidedBy: r.decidedBy || null,
     decidedByName: r.decidedBy ? names.get(r.decidedBy) || null : null,
     decidedAt: r.decidedAt || null, createdAt: r.createdAt, hasBill: Boolean(r.hasBill),
+    ...(r.decidedByLabel && !r.decidedBy ? { decidedByName: r.decidedByLabel } : {}),
   };
 }
 const namesFor = async (db, rows) => {
@@ -78,10 +81,10 @@ function requestsRouter(config) {
 
   // ── Employee ──────────────────────────────────────────────────────────────
   r.post('/requests', auth, ah(async (req, res) => {
-    notOnPc(req);
     const db = forOrg(req.user.orgId);
     const b = req.body || {};
     if (!TYPES.includes(b.type)) throw httpError(400, `type must be one of: ${TYPES.join(', ')}`);
+    if (onPc(req) && b.type !== 'leave') throw codedError(409, 'MANAGED_IN_EDGE', 'For your company, only leave can be requested from the app. Other requests are handled at the office.');
     const details = b.details == null ? {} : b.details;
     if (typeof details !== 'object' || Array.isArray(details) || JSON.stringify(details).length > 8000) throw httpError(400, 'details must be an object');
     const bill = parseBill(b.billBase64);
@@ -108,13 +111,15 @@ function requestsRouter(config) {
       if (await db.EmployeeRequest.exists({ empId: req.user.empId, type: 'leave', status: { $in: ['pending', 'approved'] }, fromDate: { $lte: toDate }, toDate: { $gte: fromDate } })) {
         throw codedError(409, 'LEAVE_OVERLAP', 'You already have a leave request on some of these days.');
       }
-      if (lt.perYear != null) await quotaCheck(db, req.org, req.user.empId, lt.key, yearDays);
+      // PC-linked: the office PC keeps the leave balances and decides; no quota check here.
+      if (lt.perYear != null && !onPc(req)) await quotaCheck(db, req.org, req.user.empId, lt.key, yearDays);
       const range = fromDate === toDate ? niceDate(fromDate) : `${niceDate(fromDate)} to ${niceDate(toDate)}`;
       Object.assign(doc, {
         title: `${lt.name} leave — ${range} (${halfDay ? 'half day' : fmtDays(days)})`,
         details: { leaveType: lt.key, fromDate, toDate, halfDay, days, reason: str(details.reason, 500) || null },
         days, year: Number(fromDate.slice(0, 4)), yearDays, leaveType: lt.key, fromDate, toDate, halfDay,
       });
+      if (onPc(req)) doc.edgeSync = 'new';
     } else {
       const title = str(b.title, 120);
       if (!title) throw httpError(400, 'title is required');
@@ -122,6 +127,7 @@ function requestsRouter(config) {
     }
 
     const made = await db.EmployeeRequest.create(doc);
+    if (onPc(req)) return sendOk(res, serialize(made));   // decided on the PC; no app approver push
     const me = await db.Employee.findOne({ empId: req.user.empId }, { name: 1 }).lean();
     approverIds(db, req.user.empId).then((ids) => notifyEmployees(db, ids, {
       type: 'REQUEST_NEW', title: `New request — ${me ? me.name : 'Employee'}`, body: doc.title, data: { requestId: String(made._id), requestType: b.type },
@@ -130,7 +136,6 @@ function requestsRouter(config) {
   }));
 
   r.get('/requests', auth, ah(async (req, res) => {
-    if (onPc(req)) return sendOk(res, []);
     const db = forOrg(req.user.orgId);
     const q = { empId: req.user.empId };
     if (req.query.status) {
@@ -155,13 +160,22 @@ function requestsRouter(config) {
     if (!row) throw httpError(404, 'Request not found');
     const notPending = () => codedError(409, 'REQUEST_NOT_PENDING', 'Only a pending request can be cancelled.');
     if (row.status !== 'pending') throw notPending();
-    const upd = await db.EmployeeRequest.findOneAndUpdate({ _id: row._id, status: 'pending' }, { $set: { status: 'cancelled', decidedAt: new Date() } }, { new: true }).lean();
+    // PC-linked: if the PC already has it, tell the PC (it cancels its pending copy on the next sync).
+    const edge = row.edgeLeaveId ? { edgeSync: 'cancel' } : (row.edgeSync === 'new' ? { edgeSync: null } : {});
+    const upd = await db.EmployeeRequest.findOneAndUpdate({ _id: row._id, status: 'pending' }, { $set: { status: 'cancelled', decidedAt: new Date(), ...edge } }, { new: true }).lean();
     if (!upd) throw notPending();
     sendOk(res, serialize(upd));
   }));
 
   r.get('/leave-balance', auth, ah(async (req, res) => {
-    if (onPc(req)) return sendOk(res, { casual: 0, sick: 0, annual: 0 }, { year: new Date().getFullYear(), types: [] });
+    if (onPc(req)) {
+      // PC-linked: the balances the office PC keeps (EDGE leave_balances, sent with the employee list).
+      const emp = await forOrg(req.user.orgId).Employee.findOne({ empId: req.user.empId }, { edgeLeaveBalance: 1 }).lean();
+      const bal = (emp && emp.edgeLeaveBalance) || {};
+      const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+      const types = L.leaveTypesOf(req.org).map((t) => ({ key: t.key, name: t.name, perYear: null, used: 0, pending: 0, remaining: t.key === 'unpaid' ? null : num(bal[t.key]) }));
+      return sendOk(res, { casual: num(bal.casual), sick: num(bal.sick), annual: num(bal.annual) }, { year: new Date().getFullYear(), types, managedIn: 'pc' });
+    }
     const db = forOrg(req.user.orgId);
     const year = /^\d{4}$/.test(String(req.query.year || '')) ? Number(req.query.year) : Number(new Date(Date.now() + (req.org.tzOffsetMin ?? 330) * 60000).toISOString().slice(0, 4));
     const types = L.balanceRows(L.leaveTypesOf(req.org), await L.usageFor(db, req.user.empId, year));

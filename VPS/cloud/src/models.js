@@ -63,6 +63,7 @@ const employeeSchema = new Schema({
   isFieldEmployee:    { type: Boolean, default: false },
   shiftId: { type: String, default: null },                 // Shift _id; null = the company default shift
   edgeShiftId: { type: String, default: null },             // PC-linked: the shift_id EDGE sent (mapped to shiftId)
+  edgeLeaveBalance: { type: Schema.Types.Mixed, default: null },  // PC-linked: { annual, sick, casual } days left on the PC
   status:  { type: String, enum: ['active', 'inactive'], default: 'active' },
   passwordHash:       { type: String, default: null },
   tempPasswordHash:   { type: String, default: null },
@@ -261,7 +262,16 @@ const requestSchema = new Schema({
   halfDay:  { type: Boolean, default: false },
   bill: { type: new Schema({ data: String, mime: String }, { _id: false }), default: null, select: false },
   hasBill: { type: Boolean, default: false },
+  // PC-linked companies (EDGE is master for leave): 'new' / 'cancel' = waiting for the PC to pull it;
+  // edgeLeaveId = the leave_requests.leave_id on the PC (CLOUD-<id> for app requests). source 'edge' =
+  // a leave created on the PC, mirrored here so the phone calendar shows it.
+  edgeSync: { type: String, default: null },
+  edgeLeaveId: { type: String, default: null },
+  source: { type: String, default: 'app' },
+  decidedByLabel: { type: String, default: null },     // who decided on the PC (EDGE approved_by)
 }, { timestamps: true });
+requestSchema.index({ orgId: 1, edgeSync: 1 });
+requestSchema.index({ orgId: 1, edgeLeaveId: 1 });
 requestSchema.index({ orgId: 1, empId: 1, createdAt: -1 });
 requestSchema.index({ orgId: 1, status: 1, createdAt: -1 });
 requestSchema.index({ orgId: 1, type: 1, empId: 1, fromDate: 1 });

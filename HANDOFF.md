@@ -45,10 +45,15 @@ $//' /tmp/deploy-cloud.sh && bash /tmp/deploy-cloud.sh"`.
    Then deploy the marketing site (privacy text) and update the Play Data safety form (face data not collected by servers).
    Testers still on 1.0.45 must update: new enrolments on 1.0.45 no longer work with the cloud.
 
+**Built 2026-11-30, NOT deployed yet (commit after 81875e6)**
+- New marketing theme (`VPS/marketing/theme/site.css` + `site.js`, mobile-first, reveal/flip/typewriter), new page
+  `/attendance-app` (phone app: "your phone is the attendance machine", app vs machine), home page restyled with an
+  app section; sitemap updated. Deploy = git pull + `pm2 restart edgefolio-marketing`. NOTE: the same pull also
+  publishes the privacy-policy face text — see the face purge step above.
+- PC-linked leave from the app (`APK/LEAVE_AND_LATE_PLAN.md` §8): cloud part ready (deploy cloud), EDGE part needs
+  EDGE **1.0.14** build + website upload (not built yet).
+
 **Open items (not started)**
-- PC-linked companies: leave requests app → EDGE and decisions back (paused 2026-11-30; design notes: EDGE has
-  `leave_requests` + `leave_balances`, decisions only for leave; plan was pull new cloud leave requests into
-  `leave_requests` with id `CLOUD-<id>`, then push an EDGE leave snapshot back, EDGE is master).
 - Owner to verify 2026 festival dates in `VPS/cloud/src/data/holidaySuggestions.js`; add next year's table yearly.
 - Play production needs 12 testers opted in for 14 consecutive days.
 - `HANDOFF.md` hashes: keep §5 "Current live installer" in sync when a new EDGE build ships.

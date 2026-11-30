@@ -91,3 +91,19 @@ approve own); approved leave on calendar + summary + CSV; PC-linked → MANAGED_
 - Half-day leave shows as status `leave` and counts as one leave day in the summary.
 - Calendar: approved leave on future working days is returned (other future days stay omitted).
 - Body limit 2300 kB only on `POST /requests` (bill photo); 256 kB elsewhere.
+
+## 8. PC-linked companies: leave from the app (built 2026-11-30)
+The office PC (EDGE) stays master for leave. Only **leave** can be requested from the app; other request
+types, approve/reject and leave-types edits stay `409 MANAGED_IN_EDGE`.
+- App → cloud: `POST /requests` (leave) is stored with `edgeSync:'new'`; no quota check (the PC keeps balances).
+  Cancel of a request the PC already has → `edgeSync:'cancel'`.
+- PC pulls `GET /sync/leave-requests` → inserts `leave_requests` row `CLOUD-<cloud id>` (pending, reason
+  "[From app] …"), or cancels its pending copy; then `POST /sync/leave-requests/ack {ids}`.
+- PC pushes `PUT /sync/leaves {from, leaves}` (its leave_requests from 1 Jan last year, when the hash changes):
+  CLOUD-* rows carry the decision back (employee gets a push); other rows are PC-made leave mirrored as
+  `source:'edge'` so the phone calendar shows them; mirrored rows missing from the snapshot are deleted.
+  A still-pending PC copy never undoes an app cancel.
+- `PUT /sync/employees` carries `leaveBalance {annual,sick,casual}` from EDGE `leave_balances`;
+  `GET /leave-balance` for PC-linked companies returns those (meta.managedIn 'pc').
+- Needs EDGE 1.0.14 on the PC (cloudSyncService step 4). Tests: cloud `requests.test.js` (PC-linked flow),
+  EDGE `tests/integration/cloudLeave.test.js`.

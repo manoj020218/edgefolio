@@ -6,7 +6,9 @@
  *                → company code (employees type it in the app) + a private sync key
  *   runSync()  → push employees (EDGE owns the master) and reference data (company name, weekly
  *                offs, holidays, office locations, office hours + shifts) when they changed, then pull new phone punches
- *                and commit them into attendance through the Machine Import pipeline.
+ *                and commit them into attendance through the Machine Import pipeline; then pull leave
+ *                requests employees sent from the app into leave_requests (id CLOUD-<id>) and push
+ *                this PC's leave list back (this PC decides; the app shows the decision).
  *
  * Everything is stored in app_preferences (cloud_*). The sync key never leaves this PC except to
  * the cloud. Failures never throw out of runSync — they are recorded for the settings screen.
@@ -66,11 +68,50 @@ function readEmployees() {
             e.app_role AS appRole, e.mobile_login_enabled AS mobileLoginEnabled,
             e.is_field_employee AS isFieldEmployee, e.status, e.shift_id AS shiftId,
             u.password_hash AS passwordHash, u.temp_password_hash AS tempPasswordHash,
-            u.password_must_change AS passwordMustChange
+            u.password_must_change AS passwordMustChange,
+            lb.annual AS lbAnnual, lb.sick AS lbSick, lb.casual AS lbCasual
      FROM employees e
      LEFT JOIN users u ON e.email IS NOT NULL AND LOWER(u.email) = LOWER(e.email)
+     LEFT JOIN leave_balances lb ON lb.employee_id = e.id
      WHERE e.emp_code IS NOT NULL AND e.emp_code != ''`,
-  ).all().map((r) => ({ ...r, mobileLoginEnabled: Boolean(r.mobileLoginEnabled), isFieldEmployee: Boolean(r.isFieldEmployee), passwordMustChange: Boolean(r.passwordMustChange) }));
+  ).all().map(({ lbAnnual, lbSick, lbCasual, ...r }) => ({
+    ...r, mobileLoginEnabled: Boolean(r.mobileLoginEnabled), isFieldEmployee: Boolean(r.isFieldEmployee), passwordMustChange: Boolean(r.passwordMustChange),
+    leaveBalance: { annual: lbAnnual ?? 0, sick: lbSick ?? 0, casual: lbCasual ?? 0 },
+  }));
+}
+
+// Leave rows this PC owns, from 1 Jan of last year (the cloud mirrors them for the phone calendar).
+function leaveWindowFrom() { return `${new Date().getFullYear() - 1}-01-01`; }
+function readLeaves() {
+  return getDb().prepare(
+    `SELECT leave_id AS leaveId, employee_id AS empId, leave_type AS leaveType, from_date AS fromDate,
+            to_date AS toDate, days, status, reason, approved_by AS approvedBy
+     FROM leave_requests WHERE to_date >= ? ORDER BY leave_id`,
+  ).all(leaveWindowFrom());
+}
+
+// Saves app leave requests into leave_requests (pending, id CLOUD-<cloud id>), or cancels this PC's
+// pending copy when the employee cancelled it in the app. Returns the cloud ids handled.
+function applyCloudLeaveRequests(rows) {
+  const db = getDb();
+  const done = [];
+  const known = db.prepare('SELECT name FROM employees WHERE id = ?');
+  const insert = db.prepare(
+    `INSERT OR IGNORE INTO leave_requests (leave_id, employee_id, employee_name, leave_type, from_date, to_date, days, reason, status, request_date, approved_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, NULL)`,
+  );
+  const cancel = db.prepare("UPDATE leave_requests SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE leave_id = ? AND status = 'pending'");
+  db.transaction(() => {
+    for (const r of rows) {
+      if (r.action === 'cancel') { cancel.run(r.leaveId); done.push(r.id); continue; }
+      const emp = known.get(r.empId);
+      if (!emp) continue;                                   // not on this PC (yet): try again next sync
+      const reason = `[From app]${r.halfDay ? ' Half day.' : ''}${r.reason ? ` ${r.reason}` : ''}`;
+      insert.run(r.leaveId, r.empId, emp.name, r.leaveType || 'casual', r.fromDate, r.toDate, r.days ?? 1, reason, String(r.createdAt || new Date().toISOString()).slice(0, 10));
+      done.push(r.id);
+    }
+  })();
+  return done;
 }
 
 // Office locations live in app_preferences office_<id> as JSON — the same keys EDGE's own APK
@@ -133,7 +174,7 @@ async function connect({ baseUrlOverride } = {}) {
   setPref('cloud_sync_key', data.syncKey);
   setPref('cloud_sync_enabled', '1');
   setPref('cloud_cursor', '0');
-  delPref('cloud_employees_hash'); delPref('cloud_reference_hash'); delPref('cloud_employees_pushed_at');
+  delPref('cloud_employees_hash'); delPref('cloud_reference_hash'); delPref('cloud_employees_pushed_at'); delPref('cloud_leaves_hash');
   logger.info('Cloud sync connected', { channel: 'cloud', orgCode: data.orgCode, created: data.created });
   await runSync('connect');
   return getStatus();
@@ -215,6 +256,19 @@ function runSync(trigger = 'interval') {
         await call('POST', '/ack', { cursor }, { key });
         if (!page.hasMore) break;
       }
+      // 4. Leave — app requests in, then this PC's leave list (decisions) out when it changed.
+      const incoming = await call('GET', '/leave-requests', null, { key });
+      if (incoming.length) {
+        const ids = applyCloudLeaveRequests(incoming);
+        if (ids.length) await call('POST', '/leave-requests/ack', { ids }, { key });
+        result.leaveRequests = ids.length;
+      }
+      const leaves = readLeaves();
+      const lh = hashOf(leaves);
+      if (lh !== getPref('cloud_leaves_hash')) {
+        result.leaves = await call('PUT', '/leaves', { from: leaveWindowFrom(), leaves }, { key });
+        setPref('cloud_leaves_hash', lh);
+      }
       setPref('cloud_last_error', '');
     } catch (e) {
       result.ok = false;
@@ -230,4 +284,4 @@ function runSync(trigger = 'interval') {
   return inFlight;
 }
 
-module.exports = { getStatus, connect, disconnect, runSync, saveOffices, readEmployees, readReference, DEFAULT_BASE_URL };
+module.exports = { getStatus, connect, disconnect, runSync, saveOffices, readEmployees, readReference, readLeaves, applyCloudLeaveRequests, DEFAULT_BASE_URL };

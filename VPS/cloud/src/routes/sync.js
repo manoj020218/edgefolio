@@ -8,6 +8,9 @@
  *   PUT  /reference        company name, weekly offs, holidays, offices (geofences), shifts
  *   GET  /punches?after=N  punches with seq > N, in order → EDGE stages them into attendance
  *   POST /ack              EDGE confirms the last seq it committed
+ *   GET  /leave-requests   leave requests employees sent from the app (new, or cancelled) for EDGE
+ *   POST /leave-requests/ack  EDGE saved them (ids) → stop sending
+ *   PUT  /leaves           EDGE's leave_requests snapshot (EDGE is master: decisions + PC-made leave)
  *   GET  /status           link status for EDGE's settings screen
  *
  * Everything except /connect authenticates with header `X-Sync-Key` (stored hashed).
@@ -21,6 +24,8 @@ const { forOrg } = require('../tenancy');
 const { createOrgRecord } = require('../orgAdmin');
 const { loadShifts } = require('../lib/shifts');
 const { sendOk, httpError, codedError } = require('../lib/http');
+const { notifyEmployees } = require('../lib/notify');
+const { leaveTypesOf, eachDate } = require('../lib/leave');
 
 const ROLE_MAP = { owner: 'owner', 'hr-admin': 'hr-admin', admin: 'hr-admin' };   // anything else → employee
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -158,6 +163,10 @@ function syncRouter({ billing } = {}) {
         source: 'edge',
       };
       if ('shiftId' in e) $set.edgeShiftId = str(e.shiftId, 100);   // older EDGE versions don't send it
+      if (e.leaveBalance && typeof e.leaveBalance === 'object') {
+        const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+        $set.edgeLeaveBalance = { annual: n(e.leaveBalance.annual), sick: n(e.leaveBalance.sick), casual: n(e.leaveBalance.casual) };
+      }
       // Password: apply EDGE's hash on first sync, or when it changed in EDGE since the last push.
       const incoming = str(e.passwordHash, 300);
       const prev = existing.get(empId);
@@ -232,6 +241,94 @@ function syncRouter({ billing } = {}) {
       nextCursor: page.length ? page[page.length - 1].seq : after,
       hasMore: rows.length > limit,
     });
+  }));
+
+  // ── Leave (PC-linked companies; APK/LEAVE_AND_LATE_PLAN.md section 8) ─────────────────────────
+  r.get('/leave-requests', ah(async (req, res) => {
+    const db = forOrg(req.org._id);
+    const rows = await db.EmployeeRequest.find({ type: 'leave', edgeSync: { $in: ['new', 'cancel'] } }).sort({ createdAt: 1 }).limit(200).lean();
+    sendOk(res, rows.map((x) => ({
+      id: String(x._id), leaveId: x.edgeLeaveId || `CLOUD-${x._id}`, action: x.edgeSync === 'cancel' ? 'cancel' : 'new',
+      empId: x.empId, leaveType: x.leaveType, fromDate: x.fromDate, toDate: x.toDate, days: x.days, halfDay: Boolean(x.halfDay),
+      reason: (x.details && x.details.reason) || null, createdAt: x.createdAt,
+    })));
+  }));
+
+  r.post('/leave-requests/ack', ah(async (req, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String).filter((id) => /^[a-f0-9]{24}$/i.test(id)).slice(0, 500) : null;
+    if (!ids) throw httpError(400, 'ids array is required');
+    const db = forOrg(req.org._id);
+    let acked = 0;
+    for (const id of ids) {
+      const r0 = await db.EmployeeRequest.updateOne({ _id: id, type: 'leave', edgeSync: { $in: ['new', 'cancel'] } }, { $set: { edgeSync: null, edgeLeaveId: `CLOUD-${id}` } });
+      acked += r0.modifiedCount || 0;
+    }
+    sendOk(res, { acked });
+  }));
+
+  // EDGE is master for leave in a PC-linked company. Snapshot of its leave_requests from 1 Jan of
+  // last year: CLOUD-<id> rows carry the PC's decision back to the app request; other rows are leave
+  // made on the PC, mirrored (source 'edge') so the employee's calendar and history show them.
+  r.put('/leaves', ah(async (req, res) => {
+    const list = req.body?.leaves;
+    if (!Array.isArray(list)) throw httpError(400, 'leaves array is required');
+    if (list.length > 20000) throw httpError(400, 'Too many leave rows in one snapshot');
+    const windowFrom = /^\d{4}-\d{2}-\d{2}$/.test(req.body?.from || '') ? req.body.from : `${new Date().getUTCFullYear() - 1}-01-01`;
+    const db = forOrg(req.org._id);
+    const org = await Organisation.findById(req.org._id).lean();
+    const types = leaveTypesOf(org);
+    const known = new Set((await db.Employee.find({}, { empId: 1 }).lean()).map((e) => e.empId));
+    const STATUS = { pending: 'pending', approved: 'approved', rejected: 'rejected', cancelled: 'cancelled', canceled: 'cancelled' };
+    const keyOf = (t) => { const k = String(t || '').toLowerCase(); return k === 'earned' ? 'annual' : (['casual', 'sick', 'annual', 'unpaid'].includes(k) ? k : 'casual'); };
+    const DATE = /^\d{4}-\d{2}-\d{2}$/;
+    const seenEdge = new Set();
+    let decided = 0, mirrored = 0, removed = 0, skipped = 0;
+    for (const l of list) {
+      const leaveId = str(l?.leaveId, 100);
+      const status = STATUS[String(l?.status || '').toLowerCase()];
+      if (!leaveId || !status) { skipped++; continue; }
+      const m = /^CLOUD-([a-f0-9]{24})$/i.exec(leaveId);
+      if (m) {
+        const row = await db.EmployeeRequest.findOne({ _id: m[1], type: 'leave' }).lean();
+        if (!row || row.status === status) continue;
+        // A cancel the PC has not pulled yet wins over a still-pending PC copy.
+        if (row.status === 'cancelled' && status === 'pending') continue;
+        await db.EmployeeRequest.updateOne({ _id: row._id }, { $set: {
+          status, decidedAt: status === 'pending' ? null : new Date(), decidedBy: null,
+          decidedByLabel: str(l.approvedBy, 80), edgeSync: null, edgeLeaveId: leaveId,
+        } });
+        decided++;
+        if (status === 'approved' || status === 'rejected') {
+          notifyEmployees(db, [row.empId], {
+            type: 'REQUEST_DECISION', title: status === 'approved' ? 'Leave approved' : 'Leave rejected', body: row.title,
+            data: { requestId: String(row._id), requestType: 'leave', status },
+          }).catch(() => {});
+        }
+        continue;
+      }
+      // Leave made on the PC.
+      const empId = str(l.empId, 100);
+      const from = l.fromDate, to = l.toDate;
+      if (!empId || !known.has(empId) || !DATE.test(from || '') || !DATE.test(to || '') || from > to) { skipped++; continue; }
+      seenEdge.add(leaveId);
+      const key = keyOf(l.leaveType);
+      const days = Number.isFinite(Number(l.days)) && Number(l.days) > 0 ? Number(l.days) : eachDate(from, to).length;
+      const name = (types.find((t) => t.key === key) || {}).name || key;
+      const range = from === to ? from : `${from} to ${to}`;
+      await db.EmployeeRequest.updateOne({ edgeLeaveId: leaveId, source: 'edge' }, { $set: {
+        empId, type: 'leave', title: `${name} leave — ${range} (${days} ${days === 1 ? 'day' : 'days'})`,
+        details: { leaveType: key, fromDate: from, toDate: to, days, reason: str(l.reason, 500) },
+        status, days, year: Number(from.slice(0, 4)), yearDays: { [from.slice(0, 4)]: days },
+        leaveType: key, fromDate: from, toDate: to, halfDay: false,
+        decidedByLabel: str(l.approvedBy, 80), decidedAt: status === 'pending' ? null : new Date(),
+        source: 'edge', edgeSync: null,
+      } }, { upsert: true });
+      mirrored++;
+    }
+    // PC leave rows that are gone from the PC (inside the snapshot window) are removed here too.
+    const gone = await db.EmployeeRequest.deleteMany({ source: 'edge', type: 'leave', toDate: { $gte: windowFrom }, edgeLeaveId: { $nin: [...seenEdge] } });
+    removed = gone.deletedCount || 0;
+    sendOk(res, { decided, mirrored, removed, skipped });
   }));
 
   r.post('/ack', ah(async (req, res) => {
