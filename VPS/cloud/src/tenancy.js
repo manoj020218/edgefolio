@@ -9,7 +9,7 @@
 const mongoose = require('mongoose');
 const models = require('./models');
 
-const TENANT_MODELS = ['Employee', 'FaceProfile', 'Punch', 'AttendanceDay', 'Office', 'WorkAssignment', 'Holiday', 'Shift', 'AuditLog', 'Counter', 'AlertSubscription', 'FaceRecaptureRequest', 'AppNotification', 'Announcement', 'EmployeeRequest'];
+const TENANT_MODELS = ['Employee', 'FaceProfile', 'Punch', 'AttendanceDay', 'Office', 'WorkAssignment', 'Holiday', 'Shift', 'AuditLog', 'Counter', 'AlertSubscription', 'FaceRecaptureRequest', 'AppNotification', 'Announcement', 'EmployeeRequest', 'Kiosk', 'KioskEnrolment'];
 
 function scope(Model, orgId) {
   const f = (filter = {}) => ({ ...filter, orgId });

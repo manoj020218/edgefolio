@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Check, Loader2, MapPin } from 'lucide-react';
 import { FaceLiveness, cosineSimilarity, matchesFace } from '@jenix/cap-face-liveness';
 import { Location } from '@jenix/cap-location';
-import { apiGet, apiPost, ApiError } from '../lib/api';
+import { apiGet, apiPost, apiDelete, ApiError, isCloudModeSync, cachedOrgCodeSync } from '../lib/api';
+import { getLocalTemplate, saveLocalTemplate } from '../lib/faceStore';
 import { formatDateTime } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { enqueue } from '../lib/offlineQueue';
@@ -33,6 +34,7 @@ type Step =
   | { kind: 'submitting' }
   | { kind: 'done'; alreadyMarked: boolean; offline: boolean }
   | { kind: 'not-enrolled' }
+  | { kind: 'on-other-phone' }
   | { kind: 'error'; message: string; soft?: boolean };
 
 // Mirrors APK/android's AttendanceViewModel.onCapturedFrame flow: fetch reference
@@ -41,6 +43,22 @@ export default function AttendancePage({ workType, onBack }: Props) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [step, setStep] = useState<Step>({ kind: 'idle' });
+  const [recapture, setRecapture] = useState<{ busy: boolean; msg: string | null }>({ busy: false, msg: null });
+
+  // TEMPLATE_ON_DEVICE: the face was set up on another phone — ask HR for a re-capture on this one.
+  async function requestRecapture() {
+    setRecapture({ busy: true, msg: null });
+    try {
+      await apiPost('/faces/recapture-request', { reason: 'Changed phone' });
+      setRecapture({ busy: false, msg: 'Request sent to HR. You will get a notification when they decide, then set up Face ID here.' });
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'REQUEST_OPEN') {
+        setRecapture({ busy: false, msg: 'A re-capture request is already open. Wait for HR to decide, then set up Face ID here.' });
+      } else {
+        setRecapture({ busy: false, msg: err instanceof ApiError ? err.message : 'Could not send the request.' });
+      }
+    }
+  }
 
   // Open the camera the instant this screen mounts — Home's "Mark Attendance"
   // tap is the user's intent to start, a second "Start Face Check" tap here
@@ -51,17 +69,36 @@ export default function AttendancePage({ workType, onBack }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Cloud mode: the template lives on this phone. Missing locally -> ask the server once
+  // (legacy 1.0.45 enrolments still hold one: move it to the phone, then delete it server-side).
+  // LAN/EDGE mode: unchanged, the company PC holds the template.
+  async function loadReference(empId: string): Promise<EmbeddingResponse> {
+    const cloud = isCloudModeSync();
+    const org = cachedOrgCodeSync();
+    if (cloud && org) {
+      const local = await getLocalTemplate(org, empId);
+      if (local) return { empId, embedding: local.embedding, updatedAt: local.enrolledAt };
+    }
+    try {
+      const ref = await apiGet<EmbeddingResponse>(`/faces/${empId}/embedding`);
+      if (cloud && org && Array.isArray(ref.embedding) && ref.embedding.length > 0) {
+        await saveLocalTemplate(org, empId, ref.embedding);
+        await apiDelete('/faces/self/embedding').catch(() => undefined);
+      }
+      return ref;
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'NOT_ENROLLED') throw { notEnrolled: true };
+      if (err instanceof ApiError && err.code === 'TEMPLATE_ON_DEVICE') throw { onOtherPhone: true };
+      throw new Error('Could not load your enrolled face data.');
+    }
+  }
+
   async function handleStart() {
     if (!user) return;
 
     try {
       setStep({ kind: 'checking-face' });
-      const reference = await apiGet<EmbeddingResponse>(`/faces/${user.empId}/embedding`).catch((err) => {
-        if (err instanceof ApiError && err.code === 'NOT_ENROLLED') {
-          throw { notEnrolled: true };
-        }
-        throw new Error('Could not load your enrolled face data.');
-      });
+      const reference = await loadReference(user.empId);
 
       const captured = await FaceLiveness.capture({ timeoutMs: 40000, referenceEmbedding: reference.embedding }).catch((err) => {
         const code = (err as { code?: string })?.code;
@@ -136,6 +173,11 @@ export default function AttendancePage({ workType, onBack }: Props) {
         setStep({ kind: 'not-enrolled' });
         return;
       }
+      if (err && typeof err === 'object' && 'onOtherPhone' in err) {
+        setRecapture({ busy: false, msg: null });
+        setStep({ kind: 'on-other-phone' });
+        return;
+      }
       setStep({ kind: 'error', message: err instanceof Error ? err.message : 'Something went wrong.' });
     }
   }
@@ -198,6 +240,23 @@ export default function AttendancePage({ workType, onBack }: Props) {
           <button onClick={() => navigate('/profile/face-id')} className="mt-3 text-sm font-semibold text-brand-300">
             Set up Face ID
           </button>
+        </div>
+      )}
+
+      {step.kind === 'on-other-phone' && (
+        <div className="glass !border-amber-400/40 p-4">
+          <p className="font-semibold text-slate-100">Face ID was set up on another phone</p>
+          <p className="mt-1 text-sm text-slate-300">
+            Your face signature is kept only on the phone where you set it up. To use this phone, ask HR to allow a re-capture, then set up Face ID here.
+          </p>
+          {recapture.msg ? (
+            <p className="mt-3 text-sm text-amber-200">{recapture.msg}</p>
+          ) : (
+            <button disabled={recapture.busy} onClick={() => void requestRecapture()} className="btn-primary mt-4 w-full py-3 text-sm font-semibold text-white disabled:opacity-50">
+              {recapture.busy ? 'Sending…' : 'Send re-capture request to HR'}
+            </button>
+          )}
+          <button onClick={() => navigate('/profile/face-id')} className="mt-3 text-sm font-semibold text-brand-300">Open Face ID</button>
         </div>
       )}
 

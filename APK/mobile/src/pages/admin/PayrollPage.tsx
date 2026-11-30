@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { apiGet, ApiError } from '../../lib/api';
+import { apiGet, ApiError, isCloudModeSync } from '../../lib/api';
+import DesktopCard from '../../components/DesktopCard';
 
 interface PayrollRun {
   runId: string;
@@ -43,6 +44,12 @@ export default function PayrollPage() {
   const [selected, setSelected] = useState<RunDetails | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadingRun, setLoadingRun] = useState(false);
+  const [appOnly, setAppOnly] = useState(false);
+
+  useEffect(() => {
+    if (!isCloudModeSync()) return;
+    apiGet<{ linkedToPc: boolean }>('/company').then((c) => setAppOnly(!c.linkedToPc)).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     apiGet<PayrollRun[]>('/payroll')
@@ -100,6 +107,8 @@ export default function PayrollPage() {
   return (
     <div className="animate-enter px-4 py-4">
       <h1 className="mb-4 text-lg font-semibold text-slate-100">Payroll</h1>
+
+      {appOnly && <div className="mb-4"><DesktopCard /></div>}
 
       {error && <p className="text-sm text-danger">{error}</p>}
       {!error && !runs && <p className="text-sm text-slate-400">Loading…</p>}

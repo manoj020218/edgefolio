@@ -13,6 +13,7 @@
  *   GET  /reports/attendance/link      short-lived link to the monthly attendance CSV
  * and, mounted separately at /api/v1/reports:
  *   GET  /attendance.csv?t=…           the CSV itself (opened in the phone's browser)
+ *   GET  /attendance.xlsx?t=…          the Excel workbook (format=xlsx links)
  *
  * Companies linked to an EDGE desktop get their employees from EDGE, so employee edits here are
  * refused with MANAGED_IN_EDGE (EDGE owns the employee master).
@@ -20,7 +21,7 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const express = require('express');
-const { toLocalParts, isoLocal, instantOf, workedBetween, offsetLabel } = require('../lib/time');
+const { toLocalParts, isoLocal, instantOf, workedBetween, offsetLabel, todayLocal } = require('../lib/time');
 const jwt = require('jsonwebtoken');
 const { Organisation, Employee } = require('../models');
 const { forOrg } = require('../tenancy');
@@ -29,8 +30,8 @@ const { signToken, requireAuth, requireRole, orgCodeFrom } = require('../auth');
 const { sendOk, httpError, codedError } = require('../lib/http');
 const { hashSecret } = require('../lib/password');
 const { loadShifts } = require('../lib/shifts');
-const { resolveShift, computeDay } = require('../lib/dayStatus');
-const { eachDate } = require('../lib/leave');
+const { resolveShift, computeDay, monthDays, summarize } = require('../lib/dayStatus');
+const { eachDate, leaveTypesOf } = require('../lib/leave');
 
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const str = (v, max = 120) => (v == null || String(v).trim() === '' ? null : String(v).trim().slice(0, max));
@@ -253,35 +254,85 @@ function ownerRouter(config, { google, billing }) {
   r.get('/reports/attendance/link', auth, requireRole('owner', 'hr-admin'), ah(async (req, res) => {
     const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : null;
     if (!month) throw httpError(400, 'month=YYYY-MM is required');
-    const format = req.query.format === 'excel' ? 'excel' : 'csv';
+    const format = ['excel', 'xlsx'].includes(req.query.format) ? req.query.format : 'csv';
     const t = jwt.sign({ purpose: 'report-attendance', orgId: req.user.orgId, month, format }, config.jwtSecret, { expiresIn: '10m', algorithm: 'HS256' });
-    sendOk(res, { url: `${config.publicBaseUrl}/api/v1/reports/attendance.csv?t=${encodeURIComponent(t)}`, expiresInSec: 600 });
+    const file = format === 'xlsx' ? 'attendance.xlsx' : 'attendance.csv';
+    sendOk(res, { url: `${config.publicBaseUrl}/api/v1/reports/${file}?t=${encodeURIComponent(t)}`, expiresInSec: 600 });
   }));
 
   return r;
 }
 
-// Public CSV download (the phone's browser can't send the app's auth header; the link carries a
+// Every employee-day of a month for the export (CSV and Excel share it, so both stay equal).
+// Row values are raw (numbers stay numbers); the CSV writer formats them.
+async function monthExport(org, month) {
+  const db = forOrg(org._id);
+  const [days, emps, shifts, holidays, leaves] = await Promise.all([
+    db.AttendanceDay.find({ date: { $regex: `^${month}-` } }).sort({ date: 1 }).lean(),
+    db.Employee.find({}, { empId: 1, empCode: 1, name: 1, department: 1, shiftId: 1, status: 1 }).lean(),
+    loadShifts(db, org),
+    db.Holiday.find({ date: { $regex: `^${month}-` } }).lean(),
+    db.EmployeeRequest.find({ type: 'leave', status: 'approved', fromDate: { $lte: `${month}-31` }, toDate: { $gte: `${month}-01` } }, { empId: 1, leaveType: 1, fromDate: 1, toDate: 1, days: 1, halfDay: 1 }).lean(),
+  ]);
+  const tz = org.tzOffsetMin ?? 330;
+  const holName = new Map(holidays.map((h) => [h.date, h.name || '']));
+  const byId = new Map(emps.map((e) => [e.empId, e]));
+  // Approved leave on days with no attendance row becomes a row too (day_status = leave). A punch wins.
+  const leaveMap = new Map();
+  for (const lv of leaves) for (const date of eachDate(lv.fromDate, lv.toDate)) leaveMap.set(`${lv.empId}|${date}`, lv.leaveType);
+  const have = new Set(days.map((d) => `${d.empId}|${d.date}`));
+  const leaveRows = [];
+  for (const lv of leaves) {
+    for (const date of eachDate(lv.fromDate, lv.toDate)) {
+      if (date.startsWith(`${month}-`) && !have.has(`${lv.empId}|${date}`) && byId.has(lv.empId)) { have.add(`${lv.empId}|${date}`); leaveRows.push({ empId: lv.empId, date, leaveOnly: lv.leaveType }); }
+    }
+  }
+  const allRows = days.concat(leaveRows).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const rows = [];
+  for (const d of allRows) {
+    const e = byId.get(d.empId) || {};
+    const shift = resolveShift(shifts, e);
+    const base = { date: d.date, empId: d.empId, empCode: e.empCode ?? '', name: e.name ?? '', department: e.department ?? '', utcOffset: offsetLabel(tz), shiftName: shift.name };
+    if (d.leaveOnly) {
+      const dd = computeDay({ date: d.date, rec: null, shift, holidayName: holName.has(d.date) ? holName.get(d.date) : null, tz, leaveType: d.leaveOnly });
+      if (dd.status !== 'leave') continue;   // holiday / weekly off: not a leave day
+      rows.push({ ...base, checkIn: '', checkOut: '', workedMinutes: null, workedHours: null, status: '', workType: '', overnight: false, gross: null, brk: null, net: null, netHours: null, dayStatus: 'leave', late: null, early: null });
+      continue;
+    }
+    const inAt = d.checkInAt || instantOf(d.date, d.checkIn, tz);
+    let outAt = d.checkOutAt || instantOf(d.date, d.checkOut, tz);
+    if (outAt && inAt && outAt < inAt) outAt = new Date(outAt.getTime() + 86400000);   // old overnight rows
+    const w = workedBetween(inAt, outAt);
+    const dd = computeDay({ date: d.date, rec: d, shift, holidayName: holName.has(d.date) ? holName.get(d.date) : null, tz, leaveType: leaveMap.get(`${d.empId}|${d.date}`) || null });
+    const full = dd.status === 'present';
+    rows.push({
+      ...base, checkIn: isoLocal(inAt, tz), checkOut: isoLocal(outAt, tz),
+      workedMinutes: outAt ? w.minutes : null, workedHours: outAt ? w.hours : null,
+      status: d.status || '', workType: (d.mode || '').replace('mobile-', ''), overnight: Boolean(outAt && toLocalParts(outAt, tz).date !== d.date),
+      gross: full ? dd.grossMinutes : null, brk: full ? dd.breakMinutes : null, net: full ? dd.netMinutes : null, netHours: full ? dd.netHours : null,
+      dayStatus: dd.status, late: dd.lateMinutes, early: dd.earlyMinutes,
+    });
+  }
+  return { db, rows, emps, shifts, holidays, leaves, tz, byId };
+}
+
+// Public CSV / Excel download (the phone's browser can't send the app's auth header; the link carries a
 // 10-minute single-purpose token instead).
 function reportsRouter(config) {
   const r = express.Router();
-  r.get('/attendance.csv', ah(async (req, res) => {
+  async function fromLink(req) {
     let p;
     try { p = jwt.verify(String(req.query.t || ''), config.jwtSecret, { algorithms: ['HS256'] }); }
     catch { throw httpError(401, 'This download link has expired. Create a new one in the app.'); }
     if (p.purpose !== 'report-attendance') throw httpError(401, 'Invalid download link');
     const org = await Organisation.findById(p.orgId).lean();
     if (!org) throw httpError(404, 'Company not found');
-    const db = forOrg(org._id);
-    const [days, emps, shifts, holidays, leaves] = await Promise.all([
-      db.AttendanceDay.find({ date: { $regex: `^${p.month}-` } }).sort({ date: 1 }).lean(),
-      db.Employee.find({}, { empId: 1, empCode: 1, name: 1, department: 1, shiftId: 1 }).lean(),
-      loadShifts(db, org),
-      db.Holiday.find({ date: { $regex: `^${p.month}-` } }).lean(),
-      db.EmployeeRequest.find({ type: 'leave', status: 'approved', fromDate: { $lte: `${p.month}-31` }, toDate: { $gte: `${p.month}-01` } }, { empId: 1, leaveType: 1, fromDate: 1, toDate: 1 }).lean(),
-    ]);
-    const holName = new Map(holidays.map((h) => [h.date, h.name || '']));
-    const byId = new Map(emps.map((e) => [e.empId, e]));
+    return { p, org };
+  }
+
+  r.get('/attendance.csv', ah(async (req, res) => {
+    const { p, org } = await fromLink(req);
+    const { rows } = await monthExport(org, p.month);
     // Column contract (stable — software may parse it):
     //  work_date        YYYY-MM-DD, the shift's START date (a night shift 20:00→04:00 is one row)
     //  employee_id      Employee ID exactly as stored (text; never a number)
@@ -294,54 +345,91 @@ function reportsRouter(config) {
     //  net_minutes      gross - break; net_hours_2dp = net / 60 half-up (these four are "" without a check-out)
     //  day_status       present | incomplete | leave | holiday | weekly_off | absent
     //  late_minutes, early_leave_minutes  minutes past the shift grace (0 when on time / not a full working day)
-    //  status, work_type (office | tour | wfh), overnight (yes | no), utc_offset (+05:30)
+    //  status, work_type (office | tour | wfh; kiosk scans are office), overnight (yes | no), utc_offset (+05:30)
     // format=csv: RFC 4180, UTF-8 WITHOUT BOM, CRLF. format=excel: same plus a UTF-8 BOM (so Excel
     // shows non-English names) and employee_id written as ="0012" so Excel keeps leading zeros.
     const excel = p.format === 'excel';
-    const tz = org.tzOffsetMin ?? 330;
     const esc = (v) => { const s = v == null ? '' : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
     const idCell = (id) => (excel && id ? '"=' + '"'.repeat(2) + String(id).replace(/"/g, '"'.repeat(4)) + '"'.repeat(3) : esc(id ?? ''));
+    const n = (v) => (v == null ? '' : v);
+    const h2 = (v) => (v == null ? '' : v.toFixed(2));
     const lines = [['work_date', 'employee_id', 'employee_name', 'department', 'check_in', 'check_out', 'worked_minutes', 'worked_hours_2dp', 'status', 'work_type', 'overnight', 'utc_offset', 'shift_name', 'gross_minutes', 'break_minutes', 'net_minutes', 'net_hours_2dp', 'day_status', 'late_minutes', 'early_leave_minutes'].join(',')];
-    // Approved leave on days with no attendance row becomes a row too (day_status = leave). A punch wins.
-    const leaveMap = new Map();
-    for (const lv of leaves) for (const date of eachDate(lv.fromDate, lv.toDate)) leaveMap.set(`${lv.empId}|${date}`, lv.leaveType);
-    const have = new Set(days.map((d) => `${d.empId}|${d.date}`));
-    const leaveRows = [];
-    for (const lv of leaves) {
-      for (const date of eachDate(lv.fromDate, lv.toDate)) {
-        if (date.startsWith(`${p.month}-`) && !have.has(`${lv.empId}|${date}`) && byId.has(lv.empId)) { have.add(`${lv.empId}|${date}`); leaveRows.push({ empId: lv.empId, date, leaveOnly: lv.leaveType }); }
-      }
-    }
-    const allRows = days.concat(leaveRows).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-    for (const d of allRows) {
-      const e = byId.get(d.empId) || {};
-      if (d.leaveOnly) {
-        const shift = resolveShift(shifts, e);
-        const dd = computeDay({ date: d.date, rec: null, shift, holidayName: holName.has(d.date) ? holName.get(d.date) : null, tz, leaveType: d.leaveOnly });
-        if (dd.status !== 'leave') continue;   // holiday / weekly off: not a leave day
-        lines.push([esc(d.date), idCell(e.empCode), esc(e.name ?? ''), esc(e.department ?? ''), '', '', '', '', '', '', 'no', offsetLabel(tz), esc(shift.name), '', '', '', '', 'leave', '', ''].join(','));
-        continue;
-      }
-      const inAt = d.checkInAt || instantOf(d.date, d.checkIn, tz);
-      let outAt = d.checkOutAt || instantOf(d.date, d.checkOut, tz);
-      if (outAt && inAt && outAt < inAt) outAt = new Date(outAt.getTime() + 86400000);   // old overnight rows
-      const w = workedBetween(inAt, outAt);
-      const shift = resolveShift(shifts, e);
-      const dd = computeDay({ date: d.date, rec: d, shift, holidayName: holName.has(d.date) ? holName.get(d.date) : null, tz, leaveType: leaveMap.get(`${d.empId}|${d.date}`) || null });
-      const full = dd.status === 'present';
-      const overnight = Boolean(outAt && toLocalParts(outAt, tz).date !== d.date);
+    for (const x of rows) {
       lines.push([
-        esc(d.date), idCell(e.empCode), esc(e.name ?? ''), esc(e.department ?? ''),
-        esc(isoLocal(inAt, tz)), esc(isoLocal(outAt, tz)),
-        outAt ? w.minutes : '', outAt ? w.hours.toFixed(2) : '',
-        esc(d.status || ''), esc((d.mode || '').replace('mobile-', '')), overnight ? 'yes' : 'no', offsetLabel(tz),
-        esc(shift.name), full ? dd.grossMinutes : '', full ? dd.breakMinutes : '', full ? dd.netMinutes : '', full ? dd.netHours.toFixed(2) : '', dd.status, dd.lateMinutes, dd.earlyMinutes,
+        esc(x.date), idCell(x.empCode), esc(x.name), esc(x.department), esc(x.checkIn), esc(x.checkOut),
+        n(x.workedMinutes), h2(x.workedHours), esc(x.status), esc(x.workType), x.overnight ? 'yes' : 'no', x.utcOffset,
+        esc(x.shiftName), n(x.gross), n(x.brk), n(x.net), h2(x.netHours), x.dayStatus, n(x.late), n(x.early),
       ].join(','));
     }
     const fname = `attendance-${org.orgCode}-${p.month}${excel ? '-excel' : ''}.csv`;
     res.set('Content-Type', 'text/csv; charset=utf-8');
     res.set('Content-Disposition', `attachment; filename="${fname}"`);
-    res.send(`${excel ? '\ufeff' : ''}${lines.join('\r\n')}\r\n`);
+    res.send(`${excel ? '﻿' : ''}${lines.join('\r\n')}\r\n`);
+  }));
+
+  // Real Excel workbook (KIOSK_FACE_XLSX_PLAN.md section 1): Summary, Daily and Leave sheets.
+  r.get('/attendance.xlsx', ah(async (req, res) => {
+    const { p, org } = await fromLink(req);
+    const ExcelJS = require('exceljs');
+    const { db, rows, emps, shifts, holidays, leaves, tz, byId } = await monthExport(org, p.month);
+    const types = leaveTypesOf(org);
+    const typeName = (k) => (types.find((t) => t.key === k) || {}).name || k;
+    const today = todayLocal(tz);
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'EdgeFolio';
+    const sheet = (name, cols) => {
+      const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
+      ws.columns = cols.map(([header, key, width, numFmt]) => ({ header, key, width, ...(numFmt ? { style: { numFmt } } : {}) }));
+      ws.getRow(1).font = { bold: true };
+      return ws;
+    };
+    const TEXT = '@';
+
+    // Summary: one row per employee who is active or has any row this month.
+    const withRows = new Set(rows.map((x) => x.empId));
+    const people = emps.filter((e) => e.status === 'active' || withRows.has(e.empId)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    const recsByEmp = new Map();
+    for (const d of await db.AttendanceDay.find({ date: { $regex: `^${p.month}-` } }).lean()) {
+      if (!recsByEmp.has(d.empId)) recsByEmp.set(d.empId, []);
+      recsByEmp.get(d.empId).push(d);
+    }
+    const leaveByEmp = new Map();
+    for (const lv of leaves) {
+      if (!leaveByEmp.has(lv.empId)) leaveByEmp.set(lv.empId, new Map());
+      for (const date of eachDate(lv.fromDate, lv.toDate)) if (date.startsWith(`${p.month}-`)) leaveByEmp.get(lv.empId).set(date, lv.leaveType);
+    }
+    const sum = sheet('Summary', [
+      ['Employee ID', 'code', 14, TEXT], ['Name', 'name', 24], ['Department', 'dept', 16], ['Shift', 'shift', 14],
+      ['Present', 'present', 9], ['Incomplete', 'incomplete', 11], ['Absent', 'absent', 9], ['Leave', 'leave', 8],
+      ['Holidays', 'holidays', 9], ['Weekly offs', 'weeklyOffs', 11], ['Net hours', 'netHours', 10, '0.00'],
+      ['Late days', 'lateDays', 10], ['Late minutes', 'lateMinutes', 12], ['Early-leave days', 'earlyDays', 15], ['Early-leave minutes', 'earlyMinutes', 18],
+    ]);
+    for (const e of people) {
+      const shift = resolveShift(shifts, e);
+      const s = summarize(monthDays({ month: p.month, recs: recsByEmp.get(e.empId) || [], shift, holidays, tz, today, leaveByDate: leaveByEmp.get(e.empId) || null }));
+      sum.addRow({ code: String(e.empCode ?? ''), name: e.name ?? '', dept: e.department ?? '', shift: shift.name, ...s });
+    }
+
+    const daily = sheet('Daily', [
+      ['Date', 'date', 11], ['Employee ID', 'empCode', 14, TEXT], ['Name', 'name', 24], ['Department', 'department', 16],
+      ['Check-in', 'inT', 9], ['Check-out', 'outT', 9], ['Worked minutes', 'workedMinutes', 14], ['Worked hours', 'workedHours', 12, '0.00'],
+      ['Work type', 'workType', 10], ['Overnight', 'overnightTxt', 10], ['Shift', 'shiftName', 14],
+      ['Gross minutes', 'gross', 13], ['Break minutes', 'brk', 13], ['Net minutes', 'net', 12], ['Net hours', 'netHours', 10, '0.00'],
+      ['Day status', 'dayStatus', 12], ['Late minutes', 'late', 12], ['Early-leave minutes', 'early', 18],
+    ]);
+    const hhmm = (iso) => (iso ? iso.slice(11, 16) : '');
+    for (const x of rows) daily.addRow({ ...x, empCode: String(x.empCode), inT: hhmm(x.checkIn), outT: hhmm(x.checkOut), overnightTxt: x.overnight ? 'yes' : 'no' });
+
+    const lsheet = sheet('Leave', [['Employee ID', 'code', 14, TEXT], ['Name', 'name', 24], ['Type', 'type', 12], ['From', 'from', 11], ['To', 'to', 11], ['Days', 'days', 7]]);
+    for (const lv of [...leaves].sort((a, b) => (a.fromDate < b.fromDate ? -1 : a.fromDate > b.fromDate ? 1 : 0))) {
+      const e = byId.get(lv.empId) || {};
+      lsheet.addRow({ code: String(e.empCode ?? ''), name: e.name ?? '', type: typeName(lv.leaveType), from: lv.fromDate, to: lv.toDate, days: lv.days ?? null });
+    }
+
+    const buf = await wb.xlsx.writeBuffer();
+    res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.set('Content-Disposition', `attachment; filename="attendance-${org.orgCode}-${p.month}.xlsx"`);
+    res.send(Buffer.from(buf));
   }));
   return r;
 }

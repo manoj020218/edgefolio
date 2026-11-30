@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { Preferences } from '@capacitor/preferences';
+import { clearOrgTemplates } from './faceStore';
 
 const BASE_URL_KEY = 'edgefolio.baseUrl';
 const TOKEN_KEY = 'edgefolio.token';
@@ -36,6 +37,8 @@ export async function setCloudMode(orgCode: string): Promise<void> {
 // "Change company / server" on the login screen: forget the connection (and any token) so the
 // setup screen shows again on reload.
 export async function resetConnection(): Promise<void> {
+  // Face templates of that company live only on this phone — drop them with the connection.
+  if (cachedOrgCode) await clearOrgTemplates(cachedOrgCode).catch(() => undefined);
   cachedOrgCode = null;
   cachedBaseUrl = null;
   await Preferences.remove({ key: ORG_CODE_KEY });

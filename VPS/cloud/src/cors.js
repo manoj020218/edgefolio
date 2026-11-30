@@ -15,7 +15,7 @@ function appCors(extraOrigins = []) {
     if (origin && allowed.has(origin)) {
       res.set('Access-Control-Allow-Origin', origin);
       res.set('Vary', 'Origin');
-      res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Org-Code');
+      res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Org-Code, X-Kiosk-Token');
       res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       res.set('Access-Control-Max-Age', '600');
     }

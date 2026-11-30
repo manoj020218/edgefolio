@@ -1,6 +1,6 @@
 # EdgeFolio — Marketing, Licensing & Distribution HANDOFF
 
-**Last updated:** 2026-11-29 (see §0 RESUME HERE)
+**Last updated:** 2026-11-30 (see §0 RESUME HERE)
 **Covers:** the self-serve onboarding flow, the free-forever licensing model, the
 installer/distribution pipeline, and everything found broken and fixed along the way.
 **Read this before touching `/onboard`, `VPS/marketing/`, the billing-server EdgeFolio
@@ -12,23 +12,22 @@ real user on a clean machine**. Update this doc with results once that happens.
 
 ---
 
-## 0. RESUME HERE (state on 2026-11-29 — read first after a restart / power cut)
+## 0. RESUME HERE (state on 2026-11-30 — read first after a restart / power cut)
 
-**All code is committed and pushed to `origin/master`.** Nothing is half-edited. Feature plans
-(decisions + API contracts): `APK/ATTENDANCE_RULES_PLAN.md` (shifts, holidays, monthly calendar, net
-hours) and `APK/LEAVE_AND_LATE_PLAN.md` (late/early marks, requests + leave approval with yearly
-quota; section 7 = as-built deviations).
+Feature plans (decisions + API contracts + "as built" sections): `APK/ATTENDANCE_RULES_PLAN.md` (shifts,
+holidays, calendar, net hours), `APK/LEAVE_AND_LATE_PLAN.md` (late/early, requests + leave approval),
+`APK/KIOSK_FACE_XLSX_PLAN.md` (Excel export, face templates on the phone only, kiosk phones, Windows card).
 
 | Part | Version | Live? |
 |---|---|---|
-| Cloud API (`VPS/cloud`, PM2 `edgefolio-cloud`, port 3090) | `a457313` | **Yes** (deployed; `/requests`, `/approvals`, `/leave-types`, `/leave-balance` answer 401 without token). Tests 64/64. |
-| App 1.0.45 (versionCode 55) | website `EdgeFolio.apk` SHA256 `5e701324bd24b261ec6c2a6d5b9d495406fcf3f47c017fe52911e7945b7132fa` | **Website yes. Play: owner to upload** `APK/play-store-assets/release/edgefolio-1.0.45-55.aab` → Closed testing (Alpha) → Send for review (mapping is inside the AAB). |
-| App 1.0.44 (54) | — | Play: sent for review 2026-11-05 with the app-level trader declaration (ToS URL `/terms-and-conditions`). |
-| Windows EDGE 1.0.13 | `dist-exe/` | Yes (website). Sends shifts + employee shift to cloud. |
-| Marketing site | `129e51d` (terms cover the phone app) | Yes. |
+| Cloud API (`VPS/cloud`, PM2 `edgefolio-cloud`, port 3090) | live `a457313`; **built, NOT deployed:** kiosk + xlsx + face-on-phone (commit after `e4cc0af`) | Tests 70/70. Deploy needs exceljs — `deploy-cloud.sh` now runs `pnpm install --prod --frozen-lockfile`. |
+| App 1.0.46 (versionCode 56) | `APK/play-store-assets/release/edgefolio-1.0.46-56.aab` (+ `mapping-1.0.46.txt`); website copy `VPS/marketing/downloads/EdgeFolio.apk` SHA256 `8ea3f4ce8a8d4d8455c436a893ad5cf78a2621da882870742719ff081dbe9002` | **Not uploaded anywhere yet.** Deploy the cloud FIRST (the app calls `/kiosk/*`, `format=xlsx`). |
+| App 1.0.45 (55) | — | Play Alpha: uploaded by owner 2026-11-30. Website had it until 1.0.46 goes up. |
+| Windows EDGE 1.0.13 | `dist-exe/` | Yes (website). |
+| Marketing site | `129e51d` live; `privacy-policy.html` edited (face templates not on our servers) | **Deploy that page only after the face purge below.** |
 
 **Deploy scripts live in `D:\ef-deploy\`** (outside git; the Claude scratchpad temp folder gets wiped):
-- `deploy-cloud.sh` — git pull + node --check + `pm2 restart edgefolio-cloud` + health check. Run:
+- `deploy-cloud.sh` — git pull + pnpm install when needed + node --check + `pm2 restart edgefolio-cloud` + health. Run:
   `D:\pscp_git.bat -q D:\ef-deploy\deploy-cloud.sh root@154.61.69.200:/tmp/deploy-cloud.sh` then
   `D:\plink_git.bat root@154.61.69.200 "sed -i 's/$//' /tmp/deploy-cloud.sh && bash /tmp/deploy-cloud.sh"`.
 - APK upload: pscp `VPS/marketing/downloads/EdgeFolio.apk` → `.../VPS/marketing/downloads/EdgeFolio.apk.part`,
@@ -36,14 +35,19 @@ quota; section 7 = as-built deviations).
 - Auto mode blocks production deploys — the owner switches Claude Code to manual mode first.
 
 **Next steps, in order**
-1. Owner uploads 1.0.45 AAB to Play (above).
-2. Test on a phone: employee leave request → owner Company → Approvals → approve; calendar shows blue
-   leave + Late/Early chips; Company → Leave types edit; Google sign-in without company code.
-3. Then pick from the open items below.
+1. Push, deploy cloud (manual mode), upload website APK 1.0.46, owner uploads the 1.0.46 AAB to Play Alpha.
+2. Phone test 1.0.46: Excel export opens in Excel; Face ID enrol + attendance (template now on the phone);
+   Company → Kiosk phones → Add → pair a 2nd phone from the setup screen ("Set up this phone as an attendance
+   kiosk") → enrol 2 staff → scan in / out; revoke. Plus the 1.0.45 checks (leave approval, Late/Early chips).
+3. **Face purge, 14 days after 1.0.46 is live (~2026-12-14):** on the VPS
+   `cd /root/projects/public-credit/edgefolio/VPS/cloud && node scripts/purge-face-embeddings.js` (count) then `--yes`.
+   Then deploy the marketing site (privacy text) and update the Play Data safety form (face data not collected by servers).
+   Testers still on 1.0.45 must update: new enrolments on 1.0.45 no longer work with the cloud.
 
 **Open items (not started)**
-- PC-linked companies: leave requests from the app → EDGE (sync) and EDGE decisions back. Today the
-  cloud answers 409 `MANAGED_IN_EDGE` and the app hides Approvals/Leave types for them.
+- PC-linked companies: leave requests app → EDGE and decisions back (paused 2026-11-30; design notes: EDGE has
+  `leave_requests` + `leave_balances`, decisions only for leave; plan was pull new cloud leave requests into
+  `leave_requests` with id `CLOUD-<id>`, then push an EDGE leave snapshot back, EDGE is master).
 - Owner to verify 2026 festival dates in `VPS/cloud/src/data/holidaySuggestions.js`; add next year's table yearly.
 - Play production needs 12 testers opted in for 14 consecutive days.
 - `HANDOFF.md` hashes: keep §5 "Current live installer" in sync when a new EDGE build ships.

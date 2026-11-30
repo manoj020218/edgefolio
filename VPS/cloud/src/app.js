@@ -12,6 +12,7 @@ const { createMetrics } = require('./metrics');
 const { apkRouter } = require('./routes/apk');
 const { authRouter } = require('./routes/authRoutes');
 const { requestsRouter } = require('./routes/requests');
+const { kioskRouter } = require('./routes/kiosk');
 const { syncRouter } = require('./routes/sync');
 const { commonRouter } = require('./routes/common');
 const { appCors } = require('./cors');
@@ -65,6 +66,7 @@ function createApp({ config, getDbState = () => 'unknown', version = '0.0.0', de
 
   app.use('/api/v1/apk', cors, ownerRouter(config, { google, billing }));   // before apkRouter's auth wall
   app.use('/api/v1/apk', cors, requestsRouter(config));
+  app.use('/api/v1/apk', cors, kioskRouter(config));                          // kiosk phones (X-Kiosk-Token)
   app.use('/api/v1/apk', cors, apkRouter(config));
   app.use('/api/v1/reports', reportsRouter(config));
   app.use('/api/v1/auth', cors, authRouter(config));

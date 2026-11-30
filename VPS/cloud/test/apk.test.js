@@ -111,17 +111,25 @@ test('batch-sync: offline re-sends are skipped, other people\'s records refused'
   assert.deepStrictEqual([d.checkIn, d.mode], ['09:10:00', 'mobile-tour']);
 });
 
-test('faces: enroll status, enroll, own embedding only', async () => {
+test('faces: template stays on the phone; marker only; own legacy template; delete', async () => {
   assert.deepStrictEqual((await client.get('/api/v1/apk/faces/self-enroll', { token })).body.data, { enrolled: false, enrolledAt: null, recapture: null, canEnroll: true });
-  assert.strictEqual((await client.post('/api/v1/apk/faces/self-enroll', { token, body: { embedding: [1, 2] } })).status, 400);
-  const e = await client.post('/api/v1/apk/faces/self-enroll', { token, body: { embedding: embedding(3) } });
+  assert.strictEqual((await client.get('/api/v1/apk/faces/e1/embedding', { token })).body.error, 'NOT_ENROLLED');
+  const e = await client.post('/api/v1/apk/faces/self-enroll', { token, body: { embedding: embedding(3) } });   // old app sends one
   assert.strictEqual(e.body.data.saved, true);
   assert.strictEqual((await client.get('/api/v1/apk/faces/self-enroll', { token })).body.data.enrolled, true);
-  const mine = await client.get('/api/v1/apk/faces/e1/embedding', { token });
-  assert.strictEqual(mine.body.data.embedding.length, 192);
-  assert.strictEqual((await client.get('/api/v1/apk/faces/hr/embedding', { token })).status, 403);
+  const db = forOrg(org._id);
+  assert.strictEqual((await db.FaceProfile.findOne({ empId: 'e1' }).lean()).embedding, undefined);   // never stored
+  const onDevice = await client.get('/api/v1/apk/faces/e1/embedding', { token });
+  assert.deepStrictEqual([onDevice.status, onDevice.body.error], [404, 'TEMPLATE_ON_DEVICE']);
+  // Legacy row: readable by its owner only (HR too gets 403), then moved to the phone.
+  await db.FaceProfile.updateOne({ empId: 'e1' }, { $set: { embedding: embedding(4) } });
+  assert.strictEqual((await client.get('/api/v1/apk/faces/e1/embedding', { token })).body.data.embedding.length, 192);
   const tHr = await client.login('ZXCV23', 'HR1');
-  assert.deepStrictEqual([(await client.get('/api/v1/apk/faces/hr/embedding', { token: tHr })).body.error], ['NOT_ENROLLED']);
+  assert.strictEqual((await client.get('/api/v1/apk/faces/e1/embedding', { token: tHr })).status, 403);
+  assert.strictEqual((await client.get('/api/v1/apk/faces/hr/embedding', { token })).status, 403);
+  assert.strictEqual((await client.del('/api/v1/apk/faces/self/embedding', { token })).body.data.removed, true);
+  assert.strictEqual((await client.get('/api/v1/apk/faces/e1/embedding', { token })).body.error, 'TEMPLATE_ON_DEVICE');
+  assert.strictEqual((await client.get('/api/v1/apk/faces/self-enroll', { token })).body.data.enrolled, true);
 });
 
 test('roles: live feed and employee list are HR/owner only', async () => {

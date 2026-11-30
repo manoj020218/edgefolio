@@ -6,6 +6,7 @@ import GoogleCompanySignIn from '../components/GoogleCompanySignIn';
 interface Props {
   onDone: (baseUrl: string) => void;
   onCreateCompany?: () => void;   // new company, app only (CreateCompanyPage)
+  onKioskSetup?: () => void;      // pair this phone as a shared attendance kiosk
 }
 
 // First-run screen. Two ways to connect:
@@ -13,7 +14,7 @@ interface Props {
 //   EdgeFolio desktop app under Settings → Cloud Attendance.
 // - Office computer (Wi-Fi): the phone talks straight to the EdgeFolio PC on the office network
 //   (the original LAN mode, unchanged).
-export default function ServerSetupPage({ onDone, onCreateCompany }: Props) {
+export default function ServerSetupPage({ onDone, onCreateCompany, onKioskSetup }: Props) {
   const [mode, setMode] = useState<'cloud' | 'lan'>('cloud');
   const [code, setCode] = useState('');
   const [company, setCompany] = useState<string | null>(null);
@@ -187,6 +188,11 @@ export default function ServerSetupPage({ onDone, onCreateCompany }: Props) {
         <p className="mt-8 text-center text-sm text-slate-400">
           New company?{' '}
           <button type="button" onClick={onCreateCompany} className="font-semibold text-brand-300">Create it here</button>
+        </p>
+      )}
+      {onKioskSetup && (
+        <p className="mt-4 text-center text-xs">
+          <button type="button" onClick={onKioskSetup} className="font-semibold text-slate-400 underline">Set up this phone as an attendance kiosk</button>
         </p>
       )}
     </div>

@@ -81,7 +81,7 @@ async function openShift(db, org, empId, at) {
   return { ...last, workDate: last.workDate || last.date };
 }
 
-async function recordCheckIn(db, org, emp, { workType, timestamp, similarity, liveness, location, deviceId, source, clientRef }) {
+async function recordCheckIn(db, org, emp, { workType, timestamp, similarity, liveness, location, deviceId, source, clientRef, skipGeofence = false }) {
   const parts = toLocalParts(timestamp, org.tzOffsetMin);
   if (!parts) throw httpError(400, 'timestamp is not a valid date');
   const { date, time } = parts;
@@ -92,7 +92,8 @@ async function recordCheckIn(db, org, emp, { workType, timestamp, similarity, li
 
   const geo = location ? await geofenceOk(db, org, location) : null;
   // Phase 3: when the org enforces it, an office punch must be inside an office's radius.
-  if (org.settings?.enforceGeofence && workType === 'office' && geo === false) {
+  // A kiosk is an office device: its saved location is recorded, never used to refuse a punch.
+  if (!skipGeofence && org.settings?.enforceGeofence && workType === 'office' && geo === false) {
     throw codedError(422, 'OUTSIDE_GEOFENCE', 'You are not at an office location. Move closer to the office and retry.');
   }
   const seq = await db.nextSeq('punch');
@@ -115,6 +116,38 @@ async function recordCheckIn(db, org, emp, { workType, timestamp, similarity, li
   // An offline punch replayed later can be EARLIER than the stored first check-in.
   await db.AttendanceDay.updateOne({ empId: emp.empId, date, checkIn: { $gt: time } }, { $set: { checkIn: time, checkInAt: at } });
   return { alreadyMarked: false, eventId: String(punch._id) };
+}
+
+/**
+ * Records one check-out (shared by POST /attendance/checkout and the kiosk). Throws 404 without an
+ * open check-in. Returns { time, hoursWorked, workType, workDate }.
+ */
+async function recordCheckOut(db, org, empId, at, { source, clientRef = null }) {
+  const parts = toLocalParts(at, org.tzOffsetMin);
+  if (!parts) throw httpError(400, 'timestamp is not a valid date');
+  const { date, time } = parts;
+  // CLOUD: the open check-in may be from yesterday evening (night shift) — not only "today".
+  const last = await openShift(db, org, empId, at);
+  if (!last) throw httpError(404, 'No open check-in found (within the last 20 hours)');
+  const workDate = last.workDate;
+  const day = await db.AttendanceDay.findOne({ empId, date: workDate }).lean();
+  if (!day || !day.checkIn) throw httpError(404, 'No check-in found for this shift');
+
+  await db.Punch.create({
+    seq: await db.nextSeq('punch'),
+    empId, eventType: 'out', at, date, time, workDate,
+    workType: last.workType, source, clientRef,
+  });
+  // Last-out wins; an older replayed checkout never shortens the shift. Worked time is measured
+  // between instants, so 20:00 → 04:00 is 8.00 h (not negative).
+  const outAt = day.checkOutAt && new Date(day.checkOutAt) > at ? new Date(day.checkOutAt) : at;
+  const inAt = day.checkInAt || last.at;
+  const { hours: hoursWorked } = workedBetween(inAt, outAt);
+  const outParts = toLocalParts(outAt, org.tzOffsetMin);
+  await db.AttendanceDay.updateOne({ empId, date: workDate }, {
+    $set: { checkOut: outParts.time, checkOutAt: outAt, checkInAt: inAt, hoursWorked, overnight: outParts.date !== workDate },
+  });
+  return { time, hoursWorked, workType: last.workType, workDate };
 }
 
 function apkRouter(config) {
@@ -237,34 +270,12 @@ function apkRouter(config) {
     if (!timestamp) throw httpError(400, 'timestamp is required');
     const parts = toLocalParts(timestamp, req.org.tzOffsetMin);
     if (!parts) throw httpError(400, 'timestamp is not a valid date');
-    const { date, time } = parts;
     const db = forOrg(req.user.orgId);
 
-    const at = new Date(timestamp);
-    // CLOUD: the open check-in may be from yesterday evening (night shift) — not only "today".
-    const last = await openShift(db, req.org, req.user.empId, at);
-    if (!last) throw httpError(404, 'No open check-in found (within the last 20 hours)');
-    const workDate = last.workDate;
-    const day = await db.AttendanceDay.findOne({ empId: req.user.empId, date: workDate }).lean();
-    if (!day || !day.checkIn) throw httpError(404, 'No check-in found for this shift');
-
-    await db.Punch.create({
-      seq: await db.nextSeq('punch'),
-      empId: req.user.empId, eventType: 'out', at, date, time, workDate,
-      workType: last.workType, source: 'app', clientRef: req.body.clientRef || null,
-    });
-    // Last-out wins; an older replayed checkout never shortens the shift. Worked time is measured
-    // between instants, so 20:00 → 04:00 is 8.00 h (not negative).
-    const outAt = day.checkOutAt && new Date(day.checkOutAt) > at ? new Date(day.checkOutAt) : at;
-    const inAt = day.checkInAt || last.at;
-    const { hours: hoursWorked } = workedBetween(inAt, outAt);
-    const outParts = toLocalParts(outAt, req.org.tzOffsetMin);
-    await db.AttendanceDay.updateOne({ empId: req.user.empId, date: workDate }, {
-      $set: { checkOut: outParts.time, checkOutAt: outAt, checkInAt: inAt, hoursWorked, overnight: outParts.date !== workDate },
-    });
+    const out = await recordCheckOut(db, req.org, req.user.empId, new Date(timestamp), { source: 'app', clientRef: req.body.clientRef || null });
     const me = await db.Employee.findOne({ empId: req.user.empId }, { empId: 1, name: 1 }).lean();
-    if (me) notifyWatchers(db, me, 'checkout', time, last.workType);
-    sendOk(res, { alreadyCheckedOut: false, checkedOutAt: time, hoursWorked });
+    if (me) notifyWatchers(db, me, 'checkout', out.time, out.workType);
+    sendOk(res, { alreadyCheckedOut: false, checkedOutAt: out.time, hoursWorked: out.hoursWorked });
   }));
 
   // Offline buffer upload. CLOUD: records are always the caller's own; duplicates (same clientRef or
@@ -354,11 +365,9 @@ function apkRouter(config) {
     });
   }));
 
+  // The face template stays on the phone (KIOSK_FACE_XLSX_PLAN.md D1): an embedding in the body
+  // (older app versions send one) is ignored; only the "enrolled" marker is saved.
   r.post('/faces/self-enroll', ah(async (req, res) => {
-    const { embedding } = req.body || {};
-    if (!Array.isArray(embedding) || embedding.length !== 192 || !embedding.every((x) => Number.isFinite(x))) {
-      throw httpError(400, 'embedding must be a 192-element float array');
-    }
     const db = forOrg(req.user.orgId);
     const existing = await db.FaceProfile.exists({ empId: req.user.empId });
     let approval = null;
@@ -369,7 +378,7 @@ function apkRouter(config) {
       }
     }
     const enrolledAt = new Date();
-    await db.FaceProfile.updateOne({ empId: req.user.empId }, { $set: { embedding, enrolledAt } }, { upsert: true });
+    await db.FaceProfile.updateOne({ empId: req.user.empId }, { $set: { enrolledAt }, $unset: { embedding: 1 } }, { upsert: true });
     if (approval) await db.FaceRecaptureRequest.updateOne({ _id: approval._id }, { $set: { status: 'used' } });
     await db.AuditLog.create({ actor: req.user.empId, action: existing ? 'face-recaptured' : 'face-enrolled', detail: approval ? { requestId: String(approval._id) } : null });
     sendOk(res, { empId: req.user.empId, saved: true, embeddingEnrolledAt: enrolledAt });
@@ -425,16 +434,26 @@ function apkRouter(config) {
     }));
   }
 
+  // Own template only, and only while a legacy row still holds one (the app then keeps it on the
+  // phone and calls DELETE /faces/self/embedding). Nobody can read another person's template.
   r.get('/faces/:empId/embedding', ah(async (req, res) => {
     const { empId } = req.params;
-    if (empId !== req.user.empId && !['hr-admin', 'owner'].includes(req.user.role)) {
-      throw httpError(403, 'Not allowed to read another employee\'s face embedding');
-    }
+    if (empId !== req.user.empId) throw httpError(403, 'Not allowed to read another employee\'s face template');
     const db = forOrg(req.user.orgId);
     if (!(await db.Employee.exists({ empId }))) throw httpError(404, 'Employee not found');
     const row = await db.FaceProfile.findOne({ empId }).lean();
     if (!row) return res.status(404).json({ ok: false, error: 'NOT_ENROLLED' });
+    if (!Array.isArray(row.embedding) || !row.embedding.length) {
+      return res.status(404).json({ ok: false, error: 'TEMPLATE_ON_DEVICE', message: 'Face ID was set up on another phone. Ask HR to allow a re-capture.' });
+    }
     sendOk(res, { empId, embedding: row.embedding, updatedAt: row.enrolledAt });
+  }));
+
+  r.delete('/faces/self/embedding', ah(async (req, res) => {
+    const db = forOrg(req.user.orgId);
+    const r0 = await db.FaceProfile.updateOne({ empId: req.user.empId }, { $unset: { embedding: 1 } });
+    if (r0.modifiedCount) await db.AuditLog.create({ actor: req.user.empId, action: 'face-template-moved-to-phone', detail: null });
+    sendOk(res, { removed: true });
   }));
 
   // ── Employees (HR) ────────────────────────────────────────────────────────
@@ -787,4 +806,4 @@ function apkRouter(config) {
   return r;
 }
 
-module.exports = { apkRouter, recordCheckIn };
+module.exports = { apkRouter, recordCheckIn, recordCheckOut, openShift, notifyWatchers };

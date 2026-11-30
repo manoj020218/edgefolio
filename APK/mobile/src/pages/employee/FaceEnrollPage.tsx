@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ShieldCheck } from 'lucide-react';
 import { FaceLiveness } from '@jenix/cap-face-liveness';
-import { apiGet, apiPost, ApiError } from '../../lib/api';
+import { apiGet, apiPost, ApiError, isCloudModeSync, cachedOrgCodeSync } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import { saveLocalTemplate } from '../../lib/faceStore';
 import { formatDateTime } from '../../lib/format';
 
 interface Recapture {
@@ -37,6 +39,7 @@ type Step =
 // from EDGE desktop (Settings → Employees → Face ID tab).
 export default function FaceEnrollPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [step, setStep] = useState<Step>({ kind: 'loading' });
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState('');
@@ -90,7 +93,11 @@ export default function FaceEnrollPage() {
       });
 
       setStep({ kind: 'submitting' });
-      await apiPost('/faces/self-enroll', { embedding: captured.embedding });
+      const cloud = isCloudModeSync();
+      // Cloud: the template stays on this phone only (the server keeps just an "enrolled" marker).
+      await apiPost('/faces/self-enroll', cloud ? {} : { embedding: captured.embedding });
+      const org = cachedOrgCodeSync();
+      if (cloud && org && user) await saveLocalTemplate(org, user.empId, captured.embedding);
       await loadStatus();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'RECAPTURE_NOT_APPROVED') {
@@ -110,8 +117,8 @@ export default function FaceEnrollPage() {
 
       <h1 className="mb-2 text-xl font-bold text-slate-100">Face ID</h1>
       <p className="mb-6 text-sm text-slate-400">
-        Used to mark attendance from this app. Your photo stays on this phone — only a
-        non-reversible face signature is ever sent to the server.
+        Used to mark attendance from this app. Your photo and face signature stay on this phone
+        {isCloudModeSync() ? ' — they are not stored on our servers.' : ' — only a non-reversible face signature is ever sent to your company computer.'}
       </p>
 
       {step.kind === 'loading' && <p className="text-sm text-slate-400">Loading…</p>}

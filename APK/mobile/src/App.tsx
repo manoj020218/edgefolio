@@ -39,6 +39,10 @@ import AttendanceCardPage from './pages/employee/AttendanceCardPage';
 import DocumentsPage from './pages/employee/DocumentsPage';
 import HelpSupportPage from './pages/employee/HelpSupportPage';
 import FaceEnrollPage from './pages/employee/FaceEnrollPage';
+import KioskPhonesPage from './pages/admin/KioskPhonesPage';
+import KioskPairPage from './pages/kiosk/KioskPairPage';
+import KioskPage from './pages/kiosk/KioskPage';
+import { getKiosk, type KioskData } from './lib/kiosk';
 
 function ChangePasswordRoute() {
   const navigate = useNavigate();
@@ -89,13 +93,17 @@ export default function App() {
   // branch than the previous one.
   const [viewMode, setViewMode] = useState<'admin' | 'employee'>('admin');
   const [creatingCompany, setCreatingCompany] = useState(false);
+  // Kiosk phone: paired data stored on this phone opens kiosk mode before any login screen.
+  const [kiosk, setKiosk] = useState<KioskData | null | 'loading'>('loading');
+  const [pairingKiosk, setPairingKiosk] = useState(false);
 
   useEffect(() => {
     // Load the company code too, so isCloudModeSync() is valid for every render after this.
     Promise.all([getBaseUrl(), getOrgCode()]).then(([base]) => setBaseUrlState(base));
+    void getKiosk().then(setKiosk).catch(() => setKiosk(null));
   }, []);
 
-  if (loading || baseUrl === 'loading') {
+  if (loading || baseUrl === 'loading' || kiosk === 'loading') {
     return (
       <div className="flex min-h-full items-center justify-center">
         <p className="text-slate-400">Loading…</p>
@@ -103,9 +111,17 @@ export default function App() {
     );
   }
 
+  if (kiosk) {
+    return <KioskPage kiosk={kiosk} onExit={() => { setKiosk(null); setPairingKiosk(false); }} />;
+  }
+
+  if (pairingKiosk) {
+    return <KioskPairPage onPaired={setKiosk} onBack={() => setPairingKiosk(false)} />;
+  }
+
   if (!baseUrl) {
     if (creatingCompany) return <CreateCompanyPage onDone={setBaseUrlState} onBack={() => setCreatingCompany(false)} />;
-    return <ServerSetupPage onDone={setBaseUrlState} onCreateCompany={() => setCreatingCompany(true)} />;
+    return <ServerSetupPage onDone={setBaseUrlState} onCreateCompany={() => setCreatingCompany(true)} onKioskSetup={() => setPairingKiosk(true)} />;
   }
 
   // Forced gate — intercepts every route until the temp password is replaced.
@@ -188,6 +204,7 @@ export default function App() {
         <Route path="holidays" element={<HolidaysPage />} />
         <Route path="approvals" element={<ApprovalsPage />} />
         <Route path="leave-types" element={<LeaveTypesPage />} />
+        <Route path="kiosks" element={<KioskPhonesPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

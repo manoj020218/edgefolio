@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Share } from '@capacitor/share';
 import { Browser } from '@capacitor/browser';
-import { Building2, Copy, Check, Monitor, UserPlus, Send, Download, Clock, CalendarDays, ChevronRight, Pencil, X, ClipboardCheck, Umbrella } from 'lucide-react';
+import { Building2, Copy, Check, Monitor, UserPlus, Send, Download, Clock, CalendarDays, ChevronRight, Pencil, X, ClipboardCheck, Umbrella, Smartphone, FileSpreadsheet } from 'lucide-react';
 import { apiGet, apiPatch, isCloudModeSync } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useApprovalsInfo } from '../../lib/approvals';
+import DesktopCard from '../../components/DesktopCard';
 
 interface Company {
   orgCode: string;
@@ -90,7 +91,7 @@ export default function CompanyPage() {
 
   // excel: UTF-8 with BOM, Employee IDs kept as text. csv: plain UTF-8 (no BOM) for payroll software.
   // Both: ISO 8601 times with offset, worked minutes + hours (2 dp), night shifts on one row.
-  async function exportMonth(format: 'excel' | 'csv') {
+  async function exportMonth(format: 'xlsx' | 'excel' | 'csv') {
     setExporting(true);
     setError(null);
     try {
@@ -206,6 +207,13 @@ export default function CompanyPage() {
             </span>
             <ChevronRight size={16} className="text-slate-500" />
           </button>
+          <button type="button" onClick={() => navigate('/admin/kiosks')} className={`${row} w-full text-left active:scale-[0.98]`}>
+            <span className="flex items-center gap-3">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-500/20 text-amber-300"><Smartphone size={15} /></span>
+              <span className="text-[14px] font-semibold text-slate-100">Kiosk phones</span>
+            </span>
+            <ChevronRight size={16} className="text-slate-500" />
+          </button>
           {!c.linkedToPc && (
             <>
               <button type="button" onClick={() => navigate('/admin/approvals')} className={`${row} w-full text-left active:scale-[0.98]`}>
@@ -231,6 +239,21 @@ export default function CompanyPage() {
       <div className="space-y-2 glass p-4">
         <p className="text-sm font-bold text-[#f4f5fb]">Export attendance</p>
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="input !py-2.5" />
+        {isCloudModeSync() ? (
+          <div className="space-y-2">
+            <button type="button" onClick={() => void exportMonth('xlsx')} disabled={exporting || !month} className="btn-primary w-full gap-1.5 px-3 py-3 text-sm disabled:opacity-50">
+              <FileSpreadsheet size={16} /> {exporting ? '…' : 'Excel (.xlsx)'}
+            </button>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => void exportMonth('excel')} disabled={exporting || !month} className="btn-ghost flex-1 gap-1.5 px-3 py-2.5 text-sm disabled:opacity-50">
+                <Download size={15} /> CSV (Excel)
+              </button>
+              <button type="button" onClick={() => void exportMonth('csv')} disabled={exporting || !month} className="btn-ghost flex-1 gap-1.5 px-3 py-2.5 text-sm disabled:opacity-50">
+                <Download size={15} /> CSV (software)
+              </button>
+            </div>
+          </div>
+        ) : (
         <div className="flex gap-2">
           <button type="button" onClick={() => void exportMonth('excel')} disabled={exporting || !month} className="btn-primary flex-1 gap-1.5 px-3 py-2.5 text-sm disabled:opacity-50">
             <Download size={15} /> {exporting ? '…' : 'Excel'}
@@ -239,9 +262,12 @@ export default function CompanyPage() {
             <Download size={15} /> CSV (for software)
           </button>
         </div>
+        )}
         <p className="text-xs text-slate-500">Times include the time zone (ISO 8601). A night shift (e.g. 8 PM–4 AM) is one row on the day it started. The link works for 10 minutes.</p>
         {error && <p className="text-xs text-danger">{error}</p>}
       </div>
+
+      {isCloudModeSync() && !c.linkedToPc && <DesktopCard />}
 
       {user?.role !== 'owner' && <p className="text-xs text-slate-500">The licence key is visible to the owner only.</p>}
     </div>

@@ -83,7 +83,9 @@ const Employee = mongoose.model('Employee', employeeSchema);
 const faceSchema = new Schema({
   orgId: org,
   empId: { type: String, required: true },
-  embedding: { type: [Number], required: true },     // 192 floats from MobileFaceNet; never a photo
+  // Legacy only: new enrolments keep the 192-float template on the phone (KIOSK_FACE_XLSX_PLAN.md D1).
+  // This row is the "enrolled" marker; scripts/purge-face-embeddings.js removes old templates.
+  embedding: { type: [Number], default: undefined },
   enrolledAt: { type: Date, default: Date.now },
 });
 faceSchema.index({ orgId: 1, empId: 1 }, { unique: true });
@@ -265,6 +267,31 @@ requestSchema.index({ orgId: 1, status: 1, createdAt: -1 });
 requestSchema.index({ orgId: 1, type: 1, empId: 1, fromDate: 1 });
 const EmployeeRequest = mongoose.model('EmployeeRequest', requestSchema);
 
+// Shared attendance phones (KIOSK_FACE_XLSX_PLAN.md section 3). Face templates stay on the kiosk phone;
+// KioskEnrolment is only the marker "this employee enrolled on that kiosk".
+const kioskSchema = new Schema({
+  orgId: org,
+  label: { type: String, required: true },
+  status: { type: String, enum: ['pending', 'active', 'revoked'], default: 'pending' },
+  pairCodeHash: { type: String, default: null },
+  pairExpiresAt: { type: Date, default: null },
+  deviceName: { type: String, default: null },
+  location: { type: new Schema({ lat: Number, lon: Number, accuracy: Number }, { _id: false }), default: null },
+  pairedAt: { type: Date, default: null },
+  lastSeenAt: { type: Date, default: null },
+  createdBy: { type: String, default: null },
+}, { timestamps: true });
+const Kiosk = mongoose.model('Kiosk', kioskSchema);
+
+const kioskEnrolmentSchema = new Schema({
+  orgId: org,
+  kioskId: { type: String, required: true },
+  empId: { type: String, required: true },
+  enrolledAt: { type: Date, default: Date.now },
+});
+kioskEnrolmentSchema.index({ orgId: 1, kioskId: 1, empId: 1 }, { unique: true });
+const KioskEnrolment = mongoose.model('KioskEnrolment', kioskEnrolmentSchema);
+
 // Per-org atomic counters (punch sequence).
 const counterSchema = new Schema({ orgId: org, name: { type: String, required: true }, value: { type: Number, default: 0 } });
 counterSchema.index({ orgId: 1, name: 1 }, { unique: true });
@@ -279,6 +306,6 @@ const AuditLog = mongoose.model('AuditLog', new Schema({
 
 module.exports = {
   Organisation, Employee, FaceProfile, Punch, AttendanceDay, Office, WorkAssignment, Holiday, Shift, AuditLog, Counter,
-  AlertSubscription, FaceRecaptureRequest, AppNotification, Announcement, EmployeeRequest,
+  AlertSubscription, FaceRecaptureRequest, AppNotification, Announcement, EmployeeRequest, Kiosk, KioskEnrolment,
   PROFILE_FIELDS,
 };
